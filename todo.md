@@ -7,6 +7,12 @@
 - [x] Exit commands support (exit, /exit, Ctrl+C)
 - [x] Graceful SIGINT handling
 - [x] package.json scripts (start, chat)
+- [x] Google provider integration with Gemini models
+- [x] Provider and model CLI options (--provider, --model)
+- [x] Models.dev API integration for model validation
+- [x] Provider factory pattern for multi-provider support
+- [x] Streaming LLM responses in chat mode
+- [x] Message history management in chat sessions
 
 ## To Implement 🚧
 

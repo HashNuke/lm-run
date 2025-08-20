@@ -5,12 +5,16 @@
   "private": true,
   "scripts": {
     "start": "bun run llm-run.ts",
-    "chat:google": "bun run llm-run.ts -c"
+    "chat:google": "bun run llm-run.ts -c --provider google --model gemini-2.0-flash-exp"
   },
   "devDependencies": {
     "@types/bun": "latest"
   },
   "peerDependencies": {
     "typescript": "^5"
+  },
+  "dependencies": {
+    "@ai-sdk/google": "^2.0.7",
+    "ai": "^5.0.19"
   }
 }

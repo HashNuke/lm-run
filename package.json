@@ -1,0 +1,16 @@
+{
+  "name": "llm-run",
+  "module": "llm-run.ts",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "bun run llm-run.ts",
+    "chat": "bun run llm-run.ts -c"
+  },
+  "devDependencies": {
+    "@types/bun": "latest"
+  },
+  "peerDependencies": {
+    "typescript": "^5"
+  }
+}

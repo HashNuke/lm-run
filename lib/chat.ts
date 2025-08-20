@@ -29,7 +29,7 @@ export async function runInteractiveChat(config: ProviderConfig) {
 
   while (true) {
     try {
-      const input = await rl.question("> ");
+      const input = await rl.question("🔥 ");
       
       // Check for exit commands
       if (input.toLowerCase() === "exit" || input === "/exit") {
@@ -42,19 +42,39 @@ export async function runInteractiveChat(config: ProviderConfig) {
       messages.push({ role: "user", content: input });
 
       try {
+        // Display INPUT debug info
+        const inputPayload = {
+          model: config.model,
+          provider: config.provider,
+          messages: messages
+        };
+        console.log("\nINPUT:", JSON.stringify(inputPayload, null, 2));
+        
         // Generate response from LLM
         process.stdout.write("\n");
-        const { textStream } = await streamText({
+        const { textStream, usage, finishReason, response } = await streamText({
           model,
           messages,
         });
 
         let assistantMessage = "";
+        process.stdout.write("🎃 ");
         for await (const chunk of textStream) {
           process.stdout.write(chunk);
           assistantMessage += chunk;
         }
-        process.stdout.write("\n\n");
+        process.stdout.write("\n");
+        
+        // Display OUTPUT debug info after streaming completes
+        const outputInfo = {
+          model: config.model,
+          provider: config.provider,
+          message: assistantMessage,
+          finishReason: await finishReason,
+          usage: await usage
+        };
+        console.log("\nOUTPUT:", JSON.stringify(outputInfo, null, 2));
+        console.log();
 
         // Add assistant response to history
         messages.push({ role: "assistant", content: assistantMessage });

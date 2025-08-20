@@ -5,6 +5,7 @@
   "private": true,
   "scripts": {
     "start": "bun run llm-run.ts",
+    "chat": "bun run llm-run.ts -c",
     "chat:google": "bun run llm-run.ts -c --provider google --model gemini-2.0-flash-exp"
   },
   "devDependencies": {

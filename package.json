@@ -5,7 +5,7 @@
   "private": true,
   "scripts": {
     "start": "bun run llm-run.ts",
-    "chat": "bun run llm-run.ts -c"
+    "chat:google": "bun run llm-run.ts -c"
   },
   "devDependencies": {
     "@types/bun": "latest"

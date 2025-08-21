@@ -14,7 +14,6 @@
 - [x] Provider factory pattern for multi-provider support
 - [x] Streaming LLM responses in chat mode
 - [x] Message history management in chat sessions
-- [x] Tool calling integration with AI SDK (⚠️  temporarily disabled due to Google API compatibility)
 - [x] YOLO mode for allowing all tools
 - [x] Command-line tool permission controls
 - [x] Manual tool execution system ready

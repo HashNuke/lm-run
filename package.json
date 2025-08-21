@@ -4,10 +4,12 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "start": "bun run llm-run.ts",
-    "chat": "bun run llm-run.ts -c",
-    "chat:google": "bun run llm-run.ts -c --provider google --model gemini-2.5-flash --yolo --system-prompt \"You are an interactive CLI tool that helps users with software engineering tasks. Use the tools available to you to assist the user\"",
-    "llm:google": "bun run llm-run.ts --provider google --model gemini-2.5-flash --yolo --system-prompt \"You are an interactive CLI tool that helps users with software engineering tasks. Use the tools available to you to assist the user\""
+    "llm": "bun run llm-run.ts --yolo --system-prompt \"You are an interactive CLI tool that helps users with software engineering tasks. Use the tools available to you to assist the user\"",
+    "chat": "bun run llm -c",
+    "llm:google": "bun run llm --provider google --model gemini-2.5-flash",
+    "chat:google": "bun run llm:google -c",
+    "llm:groq": "bun run llm --provider groq --model moonshotai/kimi-k2-instruct",
+    "chat:groq": "bun run llm:groq -c"
   },
   "devDependencies": {
     "@types/bun": "latest"
@@ -17,6 +19,7 @@
   },
   "dependencies": {
     "@ai-sdk/google": "^2.0.7",
+    "@ai-sdk/groq": "^2.0.11",
     "ai": "^5.0.19",
     "zod": "^4.0.17"
   }

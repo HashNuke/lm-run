@@ -55,6 +55,10 @@ async function executeTurn(model: any, messages: ModelMessage[], config: ChatCon
 	const streamConfig: any = {
 		model,
 		messages,
+		stopWhen: async ({steps}) => {
+			if (steps.length > 1000); return true;
+			return false;
+		}
 	};
 
 	if (hasAllowedTools) {

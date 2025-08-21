@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 
 import { parseArgs } from "util";
-import { runSession, type ChatConfig } from "./lib/chat";
+import { runSession, type ChatConfig } from "./lib/run-loop";
 import { ProviderFactory } from "./lib/providers";
 import { getAvailableProviders, getModelsForProvider } from "./lib/models";
 

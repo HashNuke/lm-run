@@ -1,11 +1,8 @@
 import { google } from "@ai-sdk/google";
 import { groq } from "@ai-sdk/groq";
 import type { LanguageModelV1 } from "ai";
+import type { ProviderConfig } from "./types";
 
-export interface ProviderConfig {
-  provider: string;
-  model: string;
-}
 
 export class ProviderFactory {
   static async createProvider(config: ProviderConfig): Promise<LanguageModelV1> {

@@ -1,10 +1,11 @@
 #!/usr/bin/env bun
 
 import { parseArgs } from "util";
-import { runSession, type SessionConfig } from "./lib/run-loop";
-import { ProviderFactory } from "./lib/providers";
-import { getAvailableProviders, getModelsForProvider } from "./lib/models";
-import { logger } from "./lib/logger";
+import { runSession } from "./src/session/run";
+import type { SessionConfig } from "./src/types";
+import { ProviderFactory } from "./src/providers";
+import { getAvailableProviders, getModelsForProvider } from "./src/models";
+import { logger } from "./src/logger";
 
 async function main() {
   // Parse arguments with new option-based structure

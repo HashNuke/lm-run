@@ -8,3 +8,4 @@ export function globalConfigDir(): string {
   }
   return path.join(os.homedir(), '.llm-run');
 }
+

@@ -1,5 +1,5 @@
 import * as readline from "readline/promises";
-import { generateText, streamText, type ModelMessage } from "ai";
+import { generateText, streamText, type ModelMessage, type CoreMessage } from "ai";
 import { ProviderFactory, type ProviderConfig } from "./providers";
 import { validateModel } from "./models";
 import { initializeTools, toolRegistry, executeTool, setToolPermissions, getToolSchemas } from "./tools/index.js";
@@ -53,53 +53,143 @@ async function setup(config: ChatConfig) {
 async function executeTurn(model: any, messages: ModelMessage[], config: ChatConfig): Promise<ModelMessage[]> {
 	const hasAllowedTools = toolRegistry.isYoloMode() || toolRegistry.getStats().allowed > 0;
 		
-	const streamConfig: any = {
+	const generateConfig: any = {
 		model,
 		messages,
 		maxToolRoundtrips: 5, // Allow multiple tool rounds automatically
 	};
 
 	if (hasAllowedTools) {
-		streamConfig.tools = toolRegistry.getAISDKToolSchemas();
+		generateConfig.tools = toolRegistry.getAISDKToolSchemas();
 	}
-		
-	const { fullStream, finishReason, usage, responseMessages } = await streamText(streamConfig);
 	
-	let assistantMessage = "";
-
-	process.stdout.write("🎃 ");
-	for await (const chunk of fullStream) {
-		if (chunk.type === 'text-delta') {
-			if (typeof chunk.text === 'string') {
-				process.stdout.write(chunk.text);
-				assistantMessage += chunk.text;
+	console.log("🎃 Processing...");
+		
+	const result = await generateText(generateConfig);
+	
+	// Display tool calls and results from the step content
+	if (result.steps && result.steps.length > 0) {
+		for (const step of result.steps) {
+			if (step.content) {
+				for (const content of step.content) {
+					if (content.type === 'tool-call') {
+						console.log(`\n🔧 Tool Call: ${content.toolName}`);
+						console.log('📥 Input:', JSON.stringify(content.input, null, 2));
+					} else if (content.type === 'tool-result') {
+						const output = typeof content.output === 'string' 
+							? content.output.substring(0, 200) + (content.output.length > 200 ? '...' : '')
+							: JSON.stringify(content.output, null, 2);
+						console.log('📤 Output:', output);
+						console.log('✅ Tool completed\n');
+					}
+				}
 			}
-		} else if (chunk.type === 'tool-call') {
-			// Tool calls are automatically handled by AI SDK
-			console.log(`\n🔧 Tool Call: ${chunk.toolName}`);
-			console.log('📥 Input:', JSON.stringify(chunk.input, null, 2));
-		} else if (chunk.type === 'tool-result') {
-			// Tool results are automatically handled by AI SDK
-			console.log('📤 Output:', typeof chunk.output === 'string' ? chunk.output.substring(0, 200) + '...' : JSON.stringify(chunk.output, null, 2));
-			console.log('✅ Tool completed\n');
 		}
 	}
-	process.stdout.write("\n");
+	
+	// If we have tool results but no final text, the model stopped prematurely
+	// Let's continue the conversation to get the final response
+	let finalText = result.text;
+	if (!finalText && result.finishReason === 'tool-calls' && result.steps && result.steps.length > 0) {
+		console.log("🔄 Model stopped after tool calls, continuing conversation...");
+		
+		// Extract the tool output to use in our prompt
+		let toolOutput = '';
+		const lastStep = result.steps[result.steps.length - 1];
+		if (lastStep.content) {
+			const toolResults = lastStep.content.filter(c => c.type === 'tool-result');
+			if (toolResults.length > 0) {
+				toolOutput = typeof toolResults[0].output === 'string' 
+					? toolResults[0].output 
+					: JSON.stringify(toolResults[0].output);
+			}
+		}
+		
+		// Create a simple follow-up conversation with the tool results as context
+		const followUpMessages: ModelMessage[] = [
+			...messages,
+			{
+				role: 'assistant',
+				content: `I ran the list_directory tool and got this result:\n\n${toolOutput}\n\nLet me analyze this and answer your question.`
+			},
+			{
+				role: 'user',
+				content: "Based on the directory listing you just obtained, please answer my original question."
+			}
+		];
+		
+		// Make a follow-up call without tools to get the final response
+		const followUpResult = await generateText({
+			model,
+			messages: followUpMessages,
+			maxToolRoundtrips: 0 // No more tools, just final response
+		});
+		
+		finalText = followUpResult.text;
+		console.log(`🔄 Continued conversation after tool call`);
+		console.log(`📝 Final response: ${finalText}`);
+	}
+	
+	// Display the final text response
+	if (finalText) {
+		console.log(`\n${finalText}`);
+	}
 
 	// Log final output info
 	const outputInfo = {
 		model: config.model,
 		provider: config.provider,
-		message: assistantMessage,
-		finishReason,
-		usage,
-		toolCalls: responseMessages ? responseMessages.filter(m => m.role === 'assistant' && 'toolCalls' in m).length : 0
+		message: finalText,
+		finishReason: result.finishReason,
+		usage: result.usage,
+		toolCalls: result.steps ? result.steps.reduce((acc, step) => acc + (step.content?.filter(c => c.type === 'tool-call').length || 0), 0) : 0
 	};
 	console.log("\nOUTPUT:", JSON.stringify(outputInfo, null, 2));
 	console.log();
 	
-	// Return all response messages to add to conversation
-	return responseMessages || [];
+	// Convert result to ModelMessage format for conversation history
+	const responseMessages: ModelMessage[] = [];
+	
+	// Add assistant message with tool calls and final response from step content
+	if (result.steps && result.steps.length > 0) {
+		for (const step of result.steps) {
+			if (step.content) {
+				const toolCalls = step.content.filter(c => c.type === 'tool-call');
+				const toolResults = step.content.filter(c => c.type === 'tool-result');
+				
+				if (toolCalls.length > 0) {
+					responseMessages.push({
+						role: 'assistant',
+						content: toolCalls.map(tc => ({
+							type: 'tool-call',
+							toolCallId: tc.toolCallId,
+							toolName: tc.toolName,
+							args: tc.input
+						}))
+					});
+				}
+				
+				if (toolResults.length > 0) {
+					for (const toolResult of toolResults) {
+						responseMessages.push({
+							role: 'tool',
+							content: [{ type: 'tool-result', toolCallId: toolResult.toolCallId, result: toolResult.output }]
+						});
+					}
+				}
+			}
+		}
+	}
+	
+	// Add final assistant response
+	if (finalText) {
+		responseMessages.push({
+			role: 'assistant',
+			content: finalText
+		});
+	}
+	
+	return responseMessages;
 }
 
 export async function runNonInteractive(config: ChatConfig, prompt: string) {

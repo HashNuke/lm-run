@@ -2,6 +2,7 @@
  * Tool registry for managing available tools in llm-run
  */
 
+import { executeTool } from './index.js';
 import { tool } from 'ai';
 import { z } from 'zod';
 import { AnyTool, ToolKind } from './types.js';
@@ -118,7 +119,6 @@ export class ToolRegistry {
             console.log(`\n🔧 Tool Call: ${toolDef.name}`);
             console.log('📥 Input:', JSON.stringify(params, null, 2));
             
-            const executeTool = (await import('./index.js')).executeTool;
             const result = await executeTool(toolDef.name, params);
             
             console.log('📤 Output:', JSON.stringify({

@@ -1,6 +1,5 @@
 import { ProviderFactory } from "./providers";
 import type { ProviderConfig } from "./types";
-import { validateModel } from "./models";
 import { initializeTools, toolRegistry, setToolPermissions } from "./tools/index.js";
 import type { SessionConfig } from "./types";
 import { logger } from "./logger";
@@ -40,8 +39,12 @@ export async function setup(config: SessionConfig, outputHandler: any) {
     }
   }
   
-  // Validate model against models.dev API
-  await validateModel(config.provider, config.model);
+  // Print provider and model information
+  if (config.sessionType !== 'stream') {
+    outputHandler.publishOutput(`Provider: ${config.provider}`);
+    outputHandler.publishOutput(`Model: ${config.model}\n`);
+  }
+  logger.info('Using configuration', { provider: config.provider, model: config.model });
   
   // Create the provider
   let model;

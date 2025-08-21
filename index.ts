@@ -4,7 +4,6 @@ import { parseArgs } from "util";
 import { runSession } from "./src/run";
 import type { SessionConfig } from "./src/types";
 import { ProviderFactory } from "./src/providers";
-import { getAvailableProviders, getModelsForProvider } from "./src/models";
 import { logger } from "./src/logger";
 
 async function main() {
@@ -84,15 +83,6 @@ async function main() {
   if (!supportedProviders.includes(provider.toLowerCase())) {
     console.error(`Error: Unsupported provider '${provider}'`);
     console.error(`Supported providers: ${supportedProviders.join(", ")}`);
-    
-    // Try to show available providers from models.dev
-    try {
-      const availableProviders = await getAvailableProviders();
-      if (availableProviders.length > 0) {
-        console.error(`\nProviders available in models.dev API: ${availableProviders.join(", ")}`);
-      }
-    } catch {}
-    
     process.exit(1);
   }
 

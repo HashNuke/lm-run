@@ -12,7 +12,7 @@ export interface ListDirectoryToolParams {
   /**
    * The absolute path to the directory to list
    */
-  absolute_path: string;
+  absolute_path?: string;
 
   /**
    * Whether to include hidden files (starting with .)
@@ -39,21 +39,25 @@ class ListDirectoryToolInvocation extends BaseToolInvocation<ListDirectoryToolPa
   }
 
   getDescription(): string {
-    const relativePath = this.params.absolute_path.replace(process.cwd(), '.');
+    const absolutePath = (this.params && this.params.absolute_path) || process.cwd();
+    const relativePath = absolutePath.replace(process.cwd(), '.');
     return `Listing directory ${relativePath}`;
   }
 
   override toolLocations(): ToolLocation[] {
-    return [{ path: this.params.absolute_path }];
+    return [{ path: (this.params && this.params.absolute_path) || process.cwd() }];
   }
 
   async execute(_signal: AbortSignal): Promise<ToolResult> {
     try {
+      // Use default path if not provided - handle case where params might be undefined
+      const targetPath = (this.params && this.params.absolute_path) || process.cwd();
+      
       // Check if path exists and is accessible
-      await fs.access(this.params.absolute_path, fs.constants.R_OK);
+      await fs.access(targetPath, fs.constants.R_OK);
       
       // Check if it's a directory
-      const stats = await fs.stat(this.params.absolute_path);
+      const stats = await fs.stat(targetPath);
       if (!stats.isDirectory()) {
         return {
           llmContent: 'Could not list directory because the provided path is not a directory.',
@@ -66,10 +70,10 @@ class ListDirectoryToolInvocation extends BaseToolInvocation<ListDirectoryToolPa
       }
 
       // Read directory contents
-      const entries = await fs.readdir(this.params.absolute_path);
+      const entries = await fs.readdir(targetPath);
       
       // Filter hidden files if requested
-      const filteredEntries = this.params.include_hidden 
+      const filteredEntries = (this.params && this.params.include_hidden) 
         ? entries 
         : entries.filter(entry => !entry.startsWith('.'));
 
@@ -77,7 +81,7 @@ class ListDirectoryToolInvocation extends BaseToolInvocation<ListDirectoryToolPa
       const fileInfos: FileInfo[] = [];
       
       for (const entry of filteredEntries) {
-        const entryPath = path.join(this.params.absolute_path, entry);
+        const entryPath = path.join(targetPath, entry);
         
         try {
           const entryStats = await fs.lstat(entryPath); // Use lstat to detect symlinks
@@ -88,7 +92,7 @@ class ListDirectoryToolInvocation extends BaseToolInvocation<ListDirectoryToolPa
                   entryStats.isSymbolicLink() ? 'symlink' : 'file',
           };
 
-          if (this.params.detailed) {
+          if (this.params && this.params.detailed) {
             fileInfo.size = entryStats.size;
             fileInfo.modified = entryStats.mtime;
             fileInfo.permissions = this.formatPermissions(entryStats.mode);
@@ -112,15 +116,15 @@ class ListDirectoryToolInvocation extends BaseToolInvocation<ListDirectoryToolPa
       });
 
       // Generate output
-      const dirName = path.basename(this.params.absolute_path) || this.params.absolute_path;
+      const dirName = path.basename(targetPath) || targetPath;
       const summary = `Listed ${fileInfos.length} items in ${dirName}`;
 
-      let llmContent = `Directory listing for: ${this.params.absolute_path}\n`;
+      let llmContent = `Directory listing for: ${targetPath}\n`;
       llmContent += `Total items: ${fileInfos.length}\n\n`;
 
       let returnDisplay = '';
 
-      if (this.params.detailed) {
+      if (this.params && this.params.detailed) {
         // Detailed format
         llmContent += 'Type       Size       Modified                 Name\n';
         llmContent += '-----      ----       --------                 ----\n';
@@ -221,7 +225,7 @@ class ListDirectoryToolInvocation extends BaseToolInvocation<ListDirectoryToolPa
 
 // Define the Zod schema for parameters
 export const listDirectorySchema = z.object({
-  absolute_path: z.string().describe("The path to the directory to list (e.g., '/home/user/project' or 'src/components'). Both absolute and relative paths are supported. Relative paths will be resolved against the current working directory."),
+  absolute_path: z.string().optional().describe("The path to the directory to list (e.g., '/home/user/project' or 'src/components'). Both absolute and relative paths are supported. Relative paths will be resolved against the current working directory. If not provided, defaults to current working directory."),
   include_hidden: z.boolean().optional().describe('Optional: Whether to include hidden files and directories (those starting with .). Default is false.'),
   detailed: z.boolean().optional().describe('Optional: Whether to show detailed information including file sizes, modification dates, and permissions. Default is false.'),
 });
@@ -240,13 +244,14 @@ export class ListDirectoryTool extends BaseTool<ListDirectoryToolParams, ToolRes
   }
 
   protected override validateToolParams(params: ListDirectoryToolParams): string | null {
+    // Default to current working directory if no path provided
     if (!params.absolute_path || params.absolute_path.trim() === '') {
-      return "The 'absolute_path' parameter must be non-empty.";
-    }
-
-    // Convert relative path to absolute path if needed
-    if (!path.isAbsolute(params.absolute_path)) {
-      params.absolute_path = path.resolve(process.cwd(), params.absolute_path);
+      (params as any).absolute_path = process.cwd();
+    } else {
+      // Convert relative path to absolute path if needed
+      if (!path.isAbsolute(params.absolute_path)) {
+        (params as any).absolute_path = path.resolve(process.cwd(), params.absolute_path);
+      }
     }
 
     return null;

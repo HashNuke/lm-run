@@ -85,17 +85,7 @@ export async function executeTool(
   params: any, 
   signal: AbortSignal = new AbortController().signal
 ) {
-  const tool = toolRegistry.getTool(toolName);
-  
-  if (!tool) {
-    throw new Error(`Tool '${toolName}' not found`);
-  }
-  
-  if (!toolRegistry.isToolAllowed(toolName)) {
-    throw new Error(`Tool '${toolName}' is not allowed to execute`);
-  }
-  
-  return await tool.validateBuildAndExecute(params, signal);
+  return await toolRegistry.executeTool(toolName, params, signal);
 }
 
 /**

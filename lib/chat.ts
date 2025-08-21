@@ -1,5 +1,5 @@
 import * as readline from "readline/promises";
-import { generateText, streamText } from "ai";
+import { generateText, streamText, type ModelMessage } from "ai";
 import { ProviderFactory, type ProviderConfig } from "./providers";
 import { validateModel } from "./models";
 import { initializeTools, toolRegistry, executeTool, setToolPermissions, getToolSchemas } from "./tools/index.js";
@@ -49,7 +49,7 @@ async function setup(config: ChatConfig) {
 	return model
 }
 
-async function executeTurn(model: any, messages: Array<any>, config: ChatConfig): Promise<void> {
+async function executeTurn(model: any, messages: ModelMessage[], config: ChatConfig): Promise<void> {
 	const hasAllowedTools = toolRegistry.isYoloMode() || toolRegistry.getStats().allowed > 0;
 		
 	const streamConfig: any = {
@@ -78,47 +78,20 @@ async function executeTurn(model: any, messages: Array<any>, config: ChatConfig)
 	process.stdout.write("\n");
 
 	if (toolCalls.length > 0) {
-		// Create assistant content array that can contain both text and tool calls
-		const assistantContent: any[] = [];
+		// Tools are automatically executed by the AI SDK through the tool registry
+		// No need to execute them again here
 		
-		// Add text content if there is any
-		if (assistantMessage.trim()) {
-			assistantContent.push({
-				type: 'text',
-				text: assistantMessage.trim()
-			});
-		}
-		
-		// Add tool calls
-		assistantContent.push(...toolCalls.map(toolCall => ({
-			type: 'tool-call',
-			toolName: toolCall.toolName,
-			args: toolCall.args,
-			toolCallId: toolCall.toolCallId,
-		})));
-		
-		messages.push({
-			role: 'assistant',
-			content: assistantContent,
+		// Add assistant message indicating tool was executed
+		messages.push({ 
+			role: "assistant", 
+			content: assistantMessage.trim() || "I executed the requested tool successfully."
 		});
-
-		for (const toolCall of toolCalls) {
-			console.log(`\nExecuting tool: ${toolCall.toolName}`);
-			const output = await executeTool(toolCall.toolName, toolCall.args);
-			messages.push({
-				role: 'tool',
-				content: [{
-					type: 'tool-result',
-					toolName: toolCall.toolName,
-					result: output,
-					toolCallId: toolCall.toolCallId,
-				}],
-			});
-		}
-		return executeTurn(model, messages, config);
 	} else if (assistantMessage.trim()) {
 		// No tool calls, just add text response
-		messages.push({ role: "assistant", content: assistantMessage.trim() });
+		messages.push({ 
+			role: "assistant", 
+			content: assistantMessage.trim()
+		});
 	}
 
 	const outputInfo = {
@@ -134,14 +107,17 @@ async function executeTurn(model: any, messages: Array<any>, config: ChatConfig)
 
 export async function runNonInteractive(config: ChatConfig, prompt: string) {
 	const model = await setup(config)
-	const messages: Array<any> = [
+	const messages: ModelMessage[] = [
 		{
 		  role: "system",
 		  content: "You are a helpful AI assistant that can use tools to help with various tasks. Be concise and helpful."
 		}
 	];
 
-	messages.push({ role: "user", content: prompt.trim() });
+	messages.push({ 
+		role: "user", 
+		content: prompt.trim()
+	});
 
 	try {
 		const inputPayload = {
@@ -170,7 +146,7 @@ export async function runInteractiveChat(config: ChatConfig) {
 
   const model = await setup(config)
 
-  const messages: Array<any> = [
+  const messages: ModelMessage[] = [
     {
       role: "system",
       content: "You are a helpful AI assistant that can use tools to help with various tasks. Be concise and helpful."
@@ -191,7 +167,10 @@ export async function runInteractiveChat(config: ChatConfig) {
         continue;
       }
 
-      messages.push({ role: "user", content: input.trim() });
+      messages.push({ 
+		role: "user", 
+		content: input.trim()
+	  });
 
       try {
         const inputPayload = {

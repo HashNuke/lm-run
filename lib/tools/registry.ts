@@ -2,7 +2,6 @@
  * Tool registry for managing available tools in llm-run
  */
 
-import { executeTool } from './index.js';
 import { tool } from 'ai';
 import { z } from 'zod';
 import { AnyTool, ToolKind } from './types.js';
@@ -102,6 +101,27 @@ export class ToolRegistry {
   }
 
   /**
+   * Execute a tool by name with parameters
+   */
+  async executeTool(
+    toolName: string, 
+    params: any, 
+    signal: AbortSignal = new AbortController().signal
+  ) {
+    const tool = this.getTool(toolName);
+    
+    if (!tool) {
+      throw new Error(`Tool '${toolName}' not found`);
+    }
+    
+    if (!this.isToolAllowed(toolName)) {
+      throw new Error(`Tool '${toolName}' is not allowed to execute`);
+    }
+    
+    return await tool.validateBuildAndExecute(params, signal);
+  }
+
+  /**
    * Get tool schemas formatted for AI SDK using the tool() helper function
    */
   getAISDKToolSchemas(): Record<string, any> {
@@ -119,7 +139,7 @@ export class ToolRegistry {
             console.log(`\n🔧 Tool Call: ${toolDef.name}`);
             console.log('📥 Input:', JSON.stringify(params, null, 2));
             
-            const result = await executeTool(toolDef.name, params);
+            const result = await this.executeTool(toolDef.name, params);
             
             console.log('📤 Output:', JSON.stringify({
               summary: result.summary,

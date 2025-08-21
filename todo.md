@@ -13,6 +13,10 @@
 - [x] Provider factory pattern for multi-provider support
 - [x] Streaming LLM responses in chat mode
 - [x] Message history management in chat sessions
+- [x] Tool calling integration with AI SDK (⚠️  temporarily disabled due to Google API compatibility)
+- [x] YOLO mode for allowing all tools
+- [x] Command-line tool permission controls
+- [x] Manual tool execution system ready
 
 ## To Implement 🚧
 
@@ -37,11 +41,16 @@
 - [ ] Tool registration from MCP servers
 - [ ] Protocol message handling
 
-### Built-in Tools
-- [ ] File system operations (read, write, edit)
-- [ ] Bash/shell command execution
-- [ ] Code search and navigation
-- [ ] Web search capability
+### Built-in Tools ✅
+- [x] File system operations (read_file, write_file, replace)
+- [x] Directory operations (list_directory)
+- [x] File discovery (glob, read_many_files)
+- [x] Bash/shell command execution (run_shell_command)
+- [x] Code search and navigation (search_file_content)
+- [x] Web content fetching (web_fetch)
+- [x] Web search capability (google_web_search - placeholder implementation)
+- [x] Tool calling system architecture
+- [x] Tool permission management (allow/deny/yolo modes)
 - [ ] Git operations
 
 ### Advanced Features

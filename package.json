@@ -6,16 +6,17 @@
   "scripts": {
     "start": "bun run llm-run.ts",
     "chat": "bun run llm-run.ts -c",
-    "chat:google": "bun run llm-run.ts -c --provider google --model gemini-2.0-flash-exp"
+    "chat:google": "bun run llm-run.ts -c --provider google --model gemini-2.0-flash-exp --yolo"
   },
   "devDependencies": {
     "@types/bun": "latest"
   },
   "peerDependencies": {
-    "typescript": "^5"
+    "typescript": "^5.9.2"
   },
   "dependencies": {
     "@ai-sdk/google": "^2.0.7",
-    "ai": "^5.0.19"
+    "ai": "^5.0.19",
+    "zod": "^4.0.17"
   }
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 
 import { parseArgs } from "util";
-import { runInteractiveChat } from "./lib/chat";
+import { runInteractiveChat, type ChatConfig } from "./lib/chat";
 import { ProviderFactory } from "./lib/providers";
 import { getAvailableProviders, getModelsForProvider } from "./lib/models";
 
@@ -22,6 +22,16 @@ async function main() {
         type: "string",
         default: "gemini-2.0-flash-exp",
       },
+      yolo: {
+        type: "boolean",
+        default: false,
+      },
+      allow: {
+        type: "string",
+      },
+      deny: {
+        type: "string",
+      },
     },
     strict: false,
     allowPositionals: true,
@@ -30,6 +40,9 @@ async function main() {
   if (values.c) {
     const provider = values.provider as string;
     const model = values.model as string;
+    const yolo = values.yolo as boolean;
+    const allowTools = values.allow ? (values.allow as string).split(',').map(s => s.trim()) : undefined;
+    const denyTools = values.deny ? (values.deny as string).split(',').map(s => s.trim()) : undefined;
 
     // Validate provider
     const supportedProviders = ProviderFactory.getSupportedProviders();
@@ -48,13 +61,24 @@ async function main() {
       process.exit(1);
     }
 
-    await runInteractiveChat({ provider, model });
+    const chatConfig: ChatConfig = {
+      provider,
+      model,
+      yolo,
+      allowTools,
+      denyTools,
+    };
+
+    await runInteractiveChat(chatConfig);
   } else {
-    console.error("Usage: llm-run -c [--provider <provider>] [--model <model>]");
+    console.error("Usage: llm-run -c [--provider <provider>] [--model <model>] [--yolo] [--allow <tools>] [--deny <tools>]");
     console.error("\nOptions:");
     console.error("  -c                    Interactive chat mode");
     console.error("  --provider <provider> AI provider (default: google)");
     console.error("  --model <model>       Model to use (default: gemini-2.0-flash-exp)");
+    console.error("  --yolo                Enable all tools (YOLO mode)");
+    console.error("  --allow <tools>       Comma-separated list of allowed tools");
+    console.error("  --deny <tools>        Comma-separated list of denied tools");
     process.exit(1);
   }
 }

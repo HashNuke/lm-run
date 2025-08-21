@@ -156,7 +156,7 @@ ${displayContent}`;
 
 // Define the Zod schema for parameters
 export const readFileSchema = z.object({
-  absolute_path: z.string().describe("The absolute path to the file to read (e.g., '/home/user/project/file.txt'). Relative paths are not supported. You must provide an absolute path."),
+  absolute_path: z.string().describe("The path to the file to read (e.g., '/home/user/project/file.txt' or 'src/index.js'). Both absolute and relative paths are supported. Relative paths will be resolved against the current working directory."),
   offset: z.number().optional().describe("Optional: For text files, the 0-based line number to start reading from. Requires 'limit' to be set. Use for paginating through large files."),
   limit: z.number().optional().describe("Optional: For text files, maximum number of lines to read. Use with 'offset' to paginate through large files. If omitted, reads the entire file."),
 });
@@ -168,7 +168,7 @@ export class ReadFileTool extends BaseTool<ReadFileToolParams, ToolResult> {
     super(
       ReadFileTool.Name,
       'ReadFile',
-      `Reads and returns the content of a specified file. If the file is large, the content will be truncated. The tool's response will clearly indicate if truncation has occurred and will provide details on how to read more of the file using the 'offset' and 'limit' parameters. Handles text files only.`,
+      `Reads and returns the content of a specified file. Supports both absolute and relative paths. If the file is large, the content will be truncated. The tool's response will clearly indicate if truncation has occurred and will provide details on how to read more of the file using the 'offset' and 'limit' parameters. Handles text files only.`,
       ToolKind.Read,
       readFileSchema,  // Use Zod schema directly
     );
@@ -179,8 +179,9 @@ export class ReadFileTool extends BaseTool<ReadFileToolParams, ToolResult> {
       return "The 'absolute_path' parameter must be non-empty.";
     }
 
+    // Convert relative path to absolute path if needed
     if (!path.isAbsolute(params.absolute_path)) {
-      return `File path must be absolute, but was relative: ${params.absolute_path}. You must provide an absolute path.`;
+      params.absolute_path = path.resolve(process.cwd(), params.absolute_path);
     }
 
     if (params.offset !== undefined && params.offset < 0) {

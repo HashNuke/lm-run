@@ -221,7 +221,7 @@ class ListDirectoryToolInvocation extends BaseToolInvocation<ListDirectoryToolPa
 
 // Define the Zod schema for parameters
 export const listDirectorySchema = z.object({
-  absolute_path: z.string().describe("The absolute path to the directory to list (e.g., '/home/user/project'). Relative paths are not supported."),
+  absolute_path: z.string().describe("The path to the directory to list (e.g., '/home/user/project' or 'src/components'). Both absolute and relative paths are supported. Relative paths will be resolved against the current working directory."),
   include_hidden: z.boolean().optional().describe('Optional: Whether to include hidden files and directories (those starting with .). Default is false.'),
   detailed: z.boolean().optional().describe('Optional: Whether to show detailed information including file sizes, modification dates, and permissions. Default is false.'),
 });
@@ -233,7 +233,7 @@ export class ListDirectoryTool extends BaseTool<ListDirectoryToolParams, ToolRes
     super(
       ListDirectoryTool.Name,
       'ListDirectory',
-      `Lists the contents of a specified directory. Can optionally include hidden files and detailed information about each entry.`,
+      `Lists the contents of a specified directory. Supports both absolute and relative paths. Can optionally include hidden files and detailed information about each entry.`,
       ToolKind.Read,
       listDirectorySchema,
     );
@@ -244,8 +244,9 @@ export class ListDirectoryTool extends BaseTool<ListDirectoryToolParams, ToolRes
       return "The 'absolute_path' parameter must be non-empty.";
     }
 
+    // Convert relative path to absolute path if needed
     if (!path.isAbsolute(params.absolute_path)) {
-      return `Directory path must be absolute, but was relative: ${params.absolute_path}. You must provide an absolute path.`;
+      params.absolute_path = path.resolve(process.cwd(), params.absolute_path);
     }
 
     return null;

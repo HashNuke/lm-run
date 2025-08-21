@@ -6,8 +6,8 @@
   "scripts": {
     "start": "bun run llm-run.ts",
     "chat": "bun run llm-run.ts -c",
-    "chat:google": "bun run llm-run.ts -c --provider google --model gemini-2.0-flash-exp --yolo --system-prompt \"You are an interactive CLI tool that helps users with software engineering tasks. Use the tools available to you to assist the user\"",
-    "llm:google": "bun run llm-run.ts --provider google --model gemini-2.0-flash-exp --yolo --system-prompt \"You are an interactive CLI tool that helps users with software engineering tasks. Use the tools available to you to assist the user\""
+    "chat:google": "bun run llm-run.ts -c --provider google --model gemini-2.5-flash --yolo --system-prompt \"You are an interactive CLI tool that helps users with software engineering tasks. Use the tools available to you to assist the user\"",
+    "llm:google": "bun run llm-run.ts --provider google --model gemini-2.5-flash --yolo --system-prompt \"You are an interactive CLI tool that helps users with software engineering tasks. Use the tools available to you to assist the user\""
   },
   "devDependencies": {
     "@types/bun": "latest"

@@ -1,4 +1,5 @@
 import { google } from "@ai-sdk/google";
+import { groq } from "@ai-sdk/groq";
 import type { LanguageModelV1 } from "ai";
 
 export interface ProviderConfig {
@@ -11,9 +12,11 @@ export class ProviderFactory {
     switch (config.provider.toLowerCase()) {
       case "google":
         return this.createGoogleProvider(config.model);
+      case "groq":
+        return this.createGroqProvider(config.model);
       
       default:
-        throw new Error(`Unsupported provider: ${config.provider}. Supported providers: google`);
+        throw new Error(`Unsupported provider: ${config.provider}. Supported providers: google, groq`);
     }
   }
 
@@ -30,7 +33,20 @@ export class ProviderFactory {
     }
   }
 
+  private static createGroqProvider(modelId: string): LanguageModelV1 {
+    try {
+      return groq(modelId);
+    } catch (error: any) {
+      if (error.message?.includes("API key")) {
+        throw new Error(
+          "Groq API key not configured. Please set the GROQ_API_KEY environment variable."
+        );
+      }
+      throw error;
+    }
+  }
+
   static getSupportedProviders(): string[] {
-    return ["google"];
+    return ["google", "groq"];
   }
 }

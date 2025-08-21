@@ -136,19 +136,11 @@ export class ToolRegistry {
           description: toolDef.description,
           inputSchema: zodSchema,
           execute: async (params: any) => {
-            console.log(`\n🔧 Tool Call: ${toolDef.name}`);
-            console.log('📥 Input:', JSON.stringify(params, null, 2));
-            
             const result = await this.executeTool(toolDef.name, params);
             
-            console.log('📤 Output:', JSON.stringify({
-              summary: result.summary,
-              llmContent: typeof result.llmContent === 'string' 
-                ? result.llmContent.substring(0, 200) + (result.llmContent.length > 200 ? '...' : '')
-                : result.llmContent,
-              error: result.error
-            }, null, 2));
-            console.log('✅ Tool completed\n');
+            if (result.error) {
+              throw new Error(result.error.message);
+            }
             
             return result.llmContent;
           }

@@ -50,64 +50,56 @@ async function setup(config: ChatConfig) {
 	return model
 }
 
-async function executeTurn(model: any, messages: ModelMessage[], config: ChatConfig): Promise<void> {
+async function executeTurn(model: any, messages: ModelMessage[], config: ChatConfig): Promise<ModelMessage[]> {
 	const hasAllowedTools = toolRegistry.isYoloMode() || toolRegistry.getStats().allowed > 0;
 		
 	const streamConfig: any = {
 		model,
 		messages,
-		stopWhen: async ({steps}) => {
-			if (steps.length > 1000); return true;
-			return false;
-		}
+		maxToolRoundtrips: 5, // Allow multiple tool rounds automatically
 	};
 
 	if (hasAllowedTools) {
 		streamConfig.tools = toolRegistry.getAISDKToolSchemas();
 	}
 		
-	const { fullStream, finishReason, usage } = await streamText(streamConfig);
+	const { fullStream, finishReason, usage, responseMessages } = await streamText(streamConfig);
 	
 	let assistantMessage = "";
-	const toolCalls: any[] = [];
 
 	process.stdout.write("🎃 ");
 	for await (const chunk of fullStream) {
-		if (chunk.type === 'text-delta' && typeof chunk.textDelta === 'string') {
-			process.stdout.write(chunk.textDelta);
-			assistantMessage += chunk.textDelta;
+		if (chunk.type === 'text-delta') {
+			if (typeof chunk.text === 'string') {
+				process.stdout.write(chunk.text);
+				assistantMessage += chunk.text;
+			}
 		} else if (chunk.type === 'tool-call') {
-			toolCalls.push(chunk);
+			// Tool calls are automatically handled by AI SDK
+			console.log(`\n🔧 Tool Call: ${chunk.toolName}`);
+			console.log('📥 Input:', JSON.stringify(chunk.input, null, 2));
+		} else if (chunk.type === 'tool-result') {
+			// Tool results are automatically handled by AI SDK
+			console.log('📤 Output:', typeof chunk.output === 'string' ? chunk.output.substring(0, 200) + '...' : JSON.stringify(chunk.output, null, 2));
+			console.log('✅ Tool completed\n');
 		}
 	}
 	process.stdout.write("\n");
 
-	if (toolCalls.length > 0) {
-		// Tools are automatically executed by the AI SDK through the tool registry
-		// No need to execute them again here
-		
-		// Add assistant message indicating tool was executed
-		messages.push({ 
-			role: "assistant", 
-			content: assistantMessage.trim() || "I executed the requested tool successfully."
-		});
-	} else if (assistantMessage.trim()) {
-		// No tool calls, just add text response
-		messages.push({ 
-			role: "assistant", 
-			content: assistantMessage.trim()
-		});
-	}
-
+	// Log final output info
 	const outputInfo = {
 		model: config.model,
 		provider: config.provider,
 		message: assistantMessage,
 		finishReason,
-		usage
+		usage,
+		toolCalls: responseMessages ? responseMessages.filter(m => m.role === 'assistant' && 'toolCalls' in m).length : 0
 	};
 	console.log("\nOUTPUT:", JSON.stringify(outputInfo, null, 2));
 	console.log();
+	
+	// Return all response messages to add to conversation
+	return responseMessages || [];
 }
 
 export async function runNonInteractive(config: ChatConfig, prompt: string) {
@@ -133,7 +125,15 @@ export async function runNonInteractive(config: ChatConfig, prompt: string) {
 		console.log("\nINPUT:", JSON.stringify(inputPayload, null, 2));
 		
 		process.stdout.write("\n");
-		await executeTurn(model, messages, config)
+		
+		// Execute single turn - AI SDK handles tool rounds automatically
+		const responseMessages = await executeTurn(model, messages, config);
+		
+		// Add all response messages to conversation
+		if (responseMessages && responseMessages.length > 0) {
+			messages.push(...responseMessages);
+		}
+		
 	  } catch (error: any) {
 		console.error(`\nError generating response: ${error.message}\n`);
 		messages.pop();
@@ -151,7 +151,7 @@ export async function runInteractiveChat(config: ChatConfig) {
 
   const model = await setup(config)
 
-  const messages: ModelMessage[] = [
+  const messages: CoreMessage[] = [
     {
       role: "system",
       content: config.systemPrompt || "You are a helpful AI assistant that can use tools to help with various tasks. Be concise and helpful."
@@ -186,7 +186,15 @@ export async function runInteractiveChat(config: ChatConfig) {
         console.log("\nINPUT:", JSON.stringify(inputPayload, null, 2));
         
 		process.stdout.write("\n");
-		await executeTurn(model, messages, config)
+		
+		// Execute single turn - AI SDK handles tool rounds automatically
+		const responseMessages = await executeTurn(model, messages, config);
+		
+		// Add all response messages to conversation
+		if (responseMessages && responseMessages.length > 0) {
+			messages.push(...responseMessages);
+		}
+		
       } catch (error: any) {
         console.error(`\nError generating response: ${error.message}\n`);
         messages.pop();

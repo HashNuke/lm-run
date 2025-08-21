@@ -1,7 +1,7 @@
 import { InputHandler, OutputHandler } from "./types";
 import type { SessionType } from "./types";
-import { UserInputHandler, StreamInputHandler, NullInputHandler } from "./handlers/input";
-import { UserOutputHandler, StreamOutputHandler, StdOutHandler } from "./handlers/output";
+import { UserInputHandler, StreamInputHandler, NullInputHandler } from "./input";
+import { UserOutputHandler, StreamOutputHandler, StdOutHandler } from "./output";
 
 export interface SessionHandlers {
   inputHandler: InputHandler;

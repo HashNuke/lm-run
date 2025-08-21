@@ -1,9 +1,9 @@
-import { ProviderFactory } from "../providers";
-import type { ProviderConfig } from "../types";
-import { validateModel } from "../models";
-import { initializeTools, toolRegistry, setToolPermissions } from "../tools/index.js";
-import type { SessionConfig } from "../types";
-import { logger } from "../logger";
+import { ProviderFactory } from "./providers";
+import type { ProviderConfig } from "./types";
+import { validateModel } from "./models";
+import { initializeTools, toolRegistry, setToolPermissions } from "./tools/index.js";
+import type { SessionConfig } from "./types";
+import { logger } from "./logger";
 
 export async function setup(config: SessionConfig, outputHandler: any) {
   // Initialize tools

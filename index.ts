@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 
 import { parseArgs } from "util";
-import { runSession } from "./src/session/run";
+import { runSession } from "./src/run";
 import type { SessionConfig } from "./src/types";
 import { ProviderFactory } from "./src/providers";
 import { getAvailableProviders, getModelsForProvider } from "./src/models";

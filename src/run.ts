@@ -1,6 +1,6 @@
 import type { CoreMessage } from "ai";
-import { SessionFactory } from "../session";
-import { logger } from "../logger";
+import { SessionFactory } from "./session";
+import { logger } from "./logger";
 import { setup } from "./setup";
 import { executeTurn } from "./turn";
 import type { SessionConfig } from "./types";
@@ -9,7 +9,7 @@ import {
   recordTranscriptInput, 
   recordTranscriptOutput, 
   recordTranscriptError 
-} from "../transcript";
+} from "./transcript";
 
 /**
  * Run a session with the appropriate handlers based on session type

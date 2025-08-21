@@ -1,9 +1,9 @@
 import { generateText, streamText, type ModelMessage } from "ai";
-import { toolRegistry } from "../tools/index.js";
-import type { SessionConfig } from "../types";
-import type { StepData } from "../transcript";
-import { recordTranscriptStep } from "../transcript";
-import { logger } from "../logger";
+import { toolRegistry } from "./tools/index.js";
+import type { SessionConfig } from "./types";
+import type { StepData } from "./transcript";
+import { recordTranscriptStep } from "./transcript";
+import { logger } from "./logger";
 
 export async function executeTurn(model: any, messages: ModelMessage[], config: SessionConfig, outputHandler: any): Promise<ModelMessage[]> {
   const hasAllowedTools = toolRegistry.isYoloMode() || toolRegistry.getStats().allowed > 0;

@@ -5,14 +5,18 @@
   "private": true,
   "scripts": {
     "build": "bun build index.ts --outfile dist/llm-run --target bun",
-    "chat": "bun run index.ts chat --yolo --system-prompt \"You are an interactive CLI tool that helps users with software engineering tasks. Use the tools available to you to assist the user\"",
-    "run": "bun run index.ts run --yolo --system-prompt \"You are a helpful AI assistant\"",
-    "stream": "bun run index.ts stream",
-    "chat:google": "bun run index.ts chat --provider google --model gemini-2.5-flash",
-    "chat:groq": "bun run index.ts chat --provider groq --model moonshotai/kimi-k2-instruct"
+    "chat": "bun run index.ts --chat --yolo --system-prompt \"You are an interactive CLI tool that helps users with software engineering tasks. Use the tools available to you to assist the user\"",
+    "run": "bun run index.ts --run --yolo --system-prompt \"You are a helpful AI assistant\"",
+    "stream": "bun run index.ts --stream",
+    "chat:google": "bun run index.ts --chat --provider google --model gemini-2.0-flash-exp --yolo --system-prompt \"You are an interactive CLI tool that helps users with software engineering tasks. Use the tools available to you to assist the user\"",
+    "chat:groq": "bun run index.ts --chat --provider groq --model llama-3.1-8b-instant --yolo --system-prompt \"You are an interactive CLI tool that helps users with software engineering tasks. Use the tools available to you to assist the user\"",
+    "run:google": "bun run index.ts --run --provider google --model gemini-2.0-flash-exp --yolo --system-prompt \"You are a helpful AI assistant\"",
+    "run:groq": "bun run index.ts --run --provider groq --model llama-3.1-8b-instant --yolo --system-prompt \"You are a helpful AI assistant\""
   },
   "devDependencies": {
-    "@types/bun": "latest"
+    "@ai-sdk/ui-utils": "^1.2.11",
+    "@types/bun": "latest",
+    "@types/uuid": "^10.0.0"
   },
   "peerDependencies": {
     "typescript": "^5.9.2"
@@ -21,8 +25,9 @@
     "@ai-sdk/google": "^2.0.7",
     "@ai-sdk/groq": "^2.0.11",
     "@modelcontextprotocol/sdk": "^1.17.3",
-    "ai": "^5.0.19",
+    "ai": "^5.0.20",
     "tslog": "^4.9.3",
+    "uuid": "^11.1.0",
     "zod": "^4.0.17"
   }
 }

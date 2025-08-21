@@ -1,19 +1,15 @@
 #!/usr/bin/env bun
 
 import { parseArgs } from "util";
-import { runSession, type ChatConfig } from "./lib/run-loop";
+import { runSession, type SessionConfig } from "./lib/run-loop";
 import { ProviderFactory } from "./lib/providers";
 import { getAvailableProviders, getModelsForProvider } from "./lib/models";
+import { logger } from "./lib/logger";
 
 async function main() {
-  // Extract subcommand from first positional
-  const args = Bun.argv.slice(2);
-  const subcommand = args[0];
-  const subcommandArgs = args.slice(1);
-
-  // Parse remaining arguments
+  // Parse arguments with new option-based structure
   const { values, positionals } = parseArgs({
-    args: subcommandArgs,
+    args: Bun.argv.slice(2),
     options: {
       p: {
         type: "string",
@@ -40,6 +36,23 @@ async function main() {
       "system-prompt": {
         type: "string",
       },
+      chat: {
+        type: "boolean",
+        default: false,
+      },
+      run: {
+        type: "boolean", 
+        default: false,
+      },
+      stream: {
+        type: "boolean",
+        default: false,
+      },
+      help: {
+        type: "boolean",
+        short: "h",
+        default: false,
+      },
     },
     strict: false,
     allowPositionals: true,
@@ -52,6 +65,18 @@ async function main() {
   const denyTools = values.deny ? (values.deny as string).split(',').map(s => s.trim()) : undefined;
   const systemPrompt = values["system-prompt"] as string | undefined;
   const promptFlag = values.p as string;
+  
+  // Extract mode options
+  const chatMode = values.chat as boolean;
+  const runMode = values.run as boolean;
+  const streamMode = values.stream as boolean;
+  const helpFlag = values.help as boolean;
+  
+  // Show help if requested
+  if (helpFlag) {
+    showHelp();
+    process.exit(0);
+  }
 
   // Validate provider
   const supportedProviders = ProviderFactory.getSupportedProviders();
@@ -70,56 +95,84 @@ async function main() {
     process.exit(1);
   }
 
-  const chatConfig: ChatConfig = {
+  // Create session configuration
+  const createSessionConfig = (sessionType: 'run' | 'stream' | 'chat', initialPrompt?: string): SessionConfig => ({
+    sessionType,
     provider,
     model,
     yolo,
-    allowTools,
-    denyTools,
+    allowedTools: allowTools,
+    denyedTools: denyTools,
     systemPrompt,
-  };
+    initialPrompt,
+  });
 
-  // Route based on subcommand
-  switch (subcommand) {
-    case "chat":
-      await runSession('chat', chatConfig);
-      break;
-      
-    case "run":
+  // Determine mode - check for conflicts and set default
+  const modeCount = [chatMode, runMode, streamMode].filter(Boolean).length;
+  
+  if (modeCount > 1) {
+    console.error("Error: Only one mode option can be specified (--chat, --run, or --stream)");
+    process.exit(1);
+  }
+  
+  // Default to chat mode if no mode is specified
+  let sessionType: 'chat' | 'run' | 'stream';
+  if (runMode) {
+    sessionType = 'run';
+  } else if (streamMode) {
+    sessionType = 'stream';
+  } else {
+    sessionType = 'chat'; // Default mode
+  }
+  
+  // Route based on mode
+  try {
+    if (sessionType === 'chat') {
+      const config = createSessionConfig('chat');
+      await runSession(config);
+    } else if (sessionType === 'run') {
       const prompt = promptFlag || positionals.join(' ');
       if (!prompt) {
-        console.error("Error: 'run' command requires a prompt");
-        console.error("Usage: llm-run run -p \"prompt\" or llm-run run <prompt>");
+        console.error("Error: --run mode requires a prompt");
+        console.error("Usage: llm-run --run -p \"prompt\" or llm-run --run <prompt>");
+        showHelp();
         process.exit(1);
       }
-      await runSession('run', chatConfig, prompt);
-      break;
-      
-    case "stream":
-      await runSession('stream', chatConfig);
-      break;
-      
-    default:
-      // If no subcommand or unknown subcommand, show help
-      console.error("Usage: llm-run <command> [options]");
-      console.error("\nCommands:");
-      console.error("  chat                  Interactive chat mode");
-      console.error("  run                   Run a single prompt and exit");
-      console.error("  stream                Stream mode for JSON I/O (not yet implemented)");
-      console.error("\nOptions:");
-      console.error("  -p \"prompt\"           Prompt for run command");
-      console.error("  --provider <provider> AI provider (default: google)");
-      console.error("  --model <model>       Model to use (default: gemini-2.0-flash-exp)");
-      console.error("  --yolo                Enable all tools (YOLO mode)");
-      console.error("  --allow <tools>       Comma-separated list of allowed tools");
-      console.error("  --deny <tools>        Comma-separated list of denied tools");
-      console.error("  --system-prompt <prompt> Custom system prompt for the AI");
-      console.error("\nExamples:");
-      console.error("  llm-run chat");
-      console.error("  llm-run run -p \"What is 2+2?\"");
-      console.error("  llm-run run \"List files in current directory\" --yolo");
-      process.exit(1);
+      const config = createSessionConfig('run', prompt);
+      await runSession(config);
+    } else if (sessionType === 'stream') {
+      const config = createSessionConfig('stream');
+      await runSession(config);
+    }
+  } catch (error: any) {
+    // Handle provider initialization errors here since they happen before session starts
+    logger.error('Session failed to start', { error: error.message });
+    console.error(`Error: ${error.message}`);
+    process.exit(1);
   }
+}
+
+function showHelp() {
+  console.log("Usage: llm-run [options]");
+  console.log("\nMode Options (default: --chat):");
+  console.log("  --chat                Interactive chat mode (default)");
+  console.log("  --run                 Run a single prompt and exit");
+  console.log("  --stream              Stream mode for JSON I/O");
+  console.log("\nGeneral Options:");
+  console.log("  -p \"prompt\"           Prompt (required for --run mode)");
+  console.log("  --provider <provider> AI provider (default: google)");
+  console.log("  --model <model>       Model to use (default: gemini-2.0-flash-exp)");
+  console.log("  --yolo                Enable all tools (YOLO mode)");
+  console.log("  --allow <tools>       Comma-separated list of allowed tools");
+  console.log("  --deny <tools>        Comma-separated list of denied tools");
+  console.log("  --system-prompt <prompt> Custom system prompt for the AI");
+  console.log("  -h, --help            Show this help message");
+  console.log("\nExamples:");
+  console.log("  llm-run                        # Interactive chat (default)");
+  console.log("  llm-run --chat                 # Interactive chat (explicit)");
+  console.log("  llm-run --run -p \"What is 2+2?\" # Run single prompt");
+  console.log("  llm-run --run \"List files\" --yolo # Run with all tools enabled");
+  console.log("  llm-run --stream               # Stream mode for JSON I/O");
 }
 
 // Handle Ctrl+C gracefully

@@ -22,13 +22,13 @@ export function createLogger(config: LoggerConfig = {}): Logger<ILogObj> {
   const logger = new Logger<ILogObj>({
     name: 'llm-run',
     minLevel: process.env.DEBUG ? 0 : 3,
-    type: 'pretty',
+    type: isInteractive ? 'pretty' : 'hidden', // Use hidden to disable console output completely
     prettyLogTemplate: '{{yyyy}}-{{mm}}-{{dd}} {{hh}}:{{MM}}:{{ss}} {{logLevelName}} ',
     prettyErrorTemplate: '\n{{errorName}} {{errorMessage}}\n{{errorStack}}',
     prettyErrorStackTemplate: '  {{fileName}}:{{lineNumber}}:{{columnNumber}}\n',
     prettyErrorParentNamesSeparator: ' <- ',
     prettyErrorLoggerNameDelimiter: ':',
-    stylePrettyLogs: true,
+    stylePrettyLogs: isInteractive,
     prettyLogTimeZone: 'local',
     hideLogPositionForProduction: true,
   });
@@ -49,4 +49,5 @@ export function createLogger(config: LoggerConfig = {}): Logger<ILogObj> {
   return logger;
 }
 
-export const logger = createLogger();
+// Default logger that only writes to file (no console output)
+export const logger = createLogger({ isInteractive: false });

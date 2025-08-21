@@ -3,10 +3,13 @@
 ## Implemented ✅
 - [x] Basic bun/TypeScript project setup
 - [x] Command-line argument parsing with parseArgs
-- [x] Interactive chat mode with -c flag
+- [x] Subcommand architecture (chat/run/stream)
+- [x] Interactive chat mode with 'chat' subcommand
+- [x] Non-interactive mode with 'run' subcommand
+- [x] -p flag for run command prompts (Claude CLI compatible)
 - [x] Exit commands support (exit, /exit, Ctrl+C)
 - [x] Graceful SIGINT handling
-- [x] package.json scripts (start, chat)
+- [x] package.json scripts (chat, run, stream)
 - [x] Google provider integration with Gemini models
 - [x] Groq provider integration
 - [x] Provider and model CLI options (--provider, --model)
@@ -17,11 +20,23 @@
 - [x] YOLO mode for allowing all tools
 - [x] Command-line tool permission controls
 - [x] Manual tool execution system ready
+- [x] System prompt support via --system-prompt flag
+- [x] Input/Output handler architecture implementation
+- [x] UserInputHandler for interactive chat mode
+- [x] NullInputHandler for run mode
+- [x] StreamInputHandler for JSON stream processing
+- [x] UserOutputHandler for formatted chat output
+- [x] StdOutHandler for simple text output
+- [x] StreamOutputHandler for JSON stream output
+- [x] SessionFactory for handler creation based on session type
+- [x] Integration of handlers with chat/run/stream modes
+- [x] Unit tests for all handlers
 
 ## To Implement 🚧
 
 ### Core Agent Functionality
-- [ ] Stdin/stdout stream processing for non-interactive mode
+- [x] Stream mode implementation (llm-run stream)
+- [x] Stdin/stdout JSON stream processing
 - [ ] AI SDK integration (from ai-sdk.dev)
 - [ ] LLM provider configuration and initialization
 - [ ] Tool calling system architecture

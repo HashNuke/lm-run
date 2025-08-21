@@ -8,6 +8,7 @@ export interface ChatConfig extends ProviderConfig {
   yolo?: boolean;
   allowTools?: string[];
   denyTools?: string[];
+  systemPrompt?: string;
 }
 
 async function setup(config: ChatConfig) {
@@ -114,7 +115,7 @@ export async function runNonInteractive(config: ChatConfig, prompt: string) {
 	const messages: ModelMessage[] = [
 		{
 		  role: "system",
-		  content: "You are a helpful AI assistant that can use tools to help with various tasks. Be concise and helpful."
+		  content: config.systemPrompt || "You are a helpful AI assistant that can use tools to help with various tasks. Be concise and helpful."
 		}
 	];
 
@@ -153,7 +154,7 @@ export async function runInteractiveChat(config: ChatConfig) {
   const messages: ModelMessage[] = [
     {
       role: "system",
-      content: "You are a helpful AI assistant that can use tools to help with various tasks. Be concise and helpful."
+      content: config.systemPrompt || "You are a helpful AI assistant that can use tools to help with various tasks. Be concise and helpful."
     }
   ];
 

@@ -32,6 +32,9 @@ async function main() {
       deny: {
         type: "string",
       },
+      "system-prompt": {
+        type: "string",
+      },
       i: {
         type: "string",
         short: "i",
@@ -46,6 +49,7 @@ async function main() {
   const yolo = values.yolo as boolean;
   const allowTools = values.allow ? (values.allow as string).split(',').map(s => s.trim()) : undefined;
   const denyTools = values.deny ? (values.deny as string).split(',').map(s => s.trim()) : undefined;
+  const systemPrompt = values["system-prompt"] as string | undefined;
   const inputFlag = values.i as string;
 
   // Validate provider
@@ -71,6 +75,7 @@ async function main() {
     yolo,
     allowTools,
     denyTools,
+    systemPrompt,
   };
 
   if (values.c) {
@@ -81,7 +86,7 @@ async function main() {
     const prompt = positionals.join(' ');
     await runNonInteractive(chatConfig, prompt);
   } else {
-    console.error("Usage: llm-run [-c] [-i \"prompt\"] [--provider <provider>] [--model <model>] [--yolo] [--allow <tools>] [--deny <tools>] [prompt]");
+    console.error("Usage: llm-run [-c] [-i \"prompt\"] [--provider <provider>] [--model <model>] [--yolo] [--allow <tools>] [--deny <tools>] [--system-prompt <prompt>] [prompt]");
     console.error("\nOptions:");
     console.error("  -c                    Interactive chat mode");
     console.error("  -i \"prompt\"           Input prompt for non-interactive mode");
@@ -91,6 +96,7 @@ async function main() {
     console.error("  --yolo                Enable all tools (YOLO mode)");
     console.error("  --allow <tools>       Comma-separated list of allowed tools");
     console.error("  --deny <tools>        Comma-separated list of denied tools");
+    console.error("  --system-prompt <prompt> Custom system prompt for the AI");
     process.exit(1);
   }
 }

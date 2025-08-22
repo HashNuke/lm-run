@@ -34,7 +34,7 @@ export class MCPConfigLoader {
 
     try {
       let configData: string;
-      
+
       // Check if it's a file path or JSON string
       if (configPathOrString.startsWith('{')) {
         configData = configPathOrString;
@@ -44,11 +44,11 @@ export class MCPConfigLoader {
 
       const rawConfig = JSON.parse(configData);
       this.config = this.parseConfig(rawConfig);
-      
-      logger.info('MCP configuration loaded', { 
-        servers: Object.keys(this.config.servers) 
+
+      logger.info('MCP configuration loaded', {
+        servers: Object.keys(this.config.servers)
       });
-      
+
       return this.config;
     } catch (error: any) {
       logger.error('Failed to load MCP configuration', { error: error.message });
@@ -62,12 +62,9 @@ export class MCPConfigLoader {
   private async findConfigFile(): Promise<string | null> {
     const locations = [
       // Project-specific
-      join(process.cwd(), '.tava', 'mcpServers.json'),
-      join(process.cwd(), '.llm-run', 'mcpServers.json'),
-      join(process.cwd(), 'mcpServers.json'),
+      join(process.cwd(), '.lm-run', 'mcpServers.json'),
       // Global
-      join(homedir(), '.tava', 'mcpServers.json'),
-      join(homedir(), '.llm-run', 'mcpServers.json'),
+      join(homedir(), '.lm-run', 'mcpServers.json'),
     ];
 
     for (const location of locations) {
@@ -141,11 +138,11 @@ export class MCPConfigLoader {
    */
   private processEnvironmentVariables(obj: Record<string, string>): Record<string, string> {
     const result: Record<string, string> = {};
-    
+
     for (const [key, value] of Object.entries(obj)) {
       result[key] = this.processEnvironmentVariable(value);
     }
-    
+
     return result;
   }
 

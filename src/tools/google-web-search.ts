@@ -1,5 +1,5 @@
 /**
- * Google web search tool implementation for llm-run
+ * Google web search tool implementation for lm-run
  * Based on Gemini CLI google_web_search tool
  */
 
@@ -48,14 +48,14 @@ class GoogleWebSearchToolInvocation extends BaseToolInvocation<GoogleWebSearchTo
       // Note: This is a simplified implementation
       // In a real implementation, you would need to use Google Custom Search API
       // or another search service with proper API keys
-      
+
       const numResults = Math.min(this.params.num_results || 10, 20);
       const query = encodeURIComponent(this.params.query);
-      
+
       // Using a mock search for demonstration
       // In reality, you'd integrate with Google Custom Search API
       const searchResults = await this.performSearch(query, numResults, signal);
-      
+
       if (searchResults.length === 0) {
         return {
           llmContent: `No search results found for query: "${this.params.query}"`,
@@ -64,7 +64,7 @@ class GoogleWebSearchToolInvocation extends BaseToolInvocation<GoogleWebSearchTo
       }
 
       const summary = `Found ${searchResults.length} search results for "${this.params.query}"`;
-      
+
       let llmContent = `Web search results for: "${this.params.query}"\n`;
       llmContent += `Results found: ${searchResults.length}\n`;
       llmContent += `Search parameters: region=${this.params.region || 'auto'}, language=${this.params.language || 'auto'}\n\n`;
@@ -91,7 +91,7 @@ class GoogleWebSearchToolInvocation extends BaseToolInvocation<GoogleWebSearchTo
     } catch (error) {
       let errorType: ToolErrorType;
       let llmContent: string;
-      
+
       if (error instanceof Error) {
         if (error.name === 'AbortError') {
           errorType = ToolErrorType.EXECUTION_FAILED;
@@ -126,7 +126,7 @@ class GoogleWebSearchToolInvocation extends BaseToolInvocation<GoogleWebSearchTo
     // This is a mock implementation
     // In a real implementation, you would use Google Custom Search API:
     // https://developers.google.com/custom-search/v1/overview
-    
+
     // For now, return mock results to demonstrate the structure
     const mockResults: SearchResult[] = [
       {
@@ -139,7 +139,7 @@ class GoogleWebSearchToolInvocation extends BaseToolInvocation<GoogleWebSearchTo
 
     // Simulate API delay
     await new Promise(resolve => setTimeout(resolve, 500));
-    
+
     if (signal.aborted) {
       throw new Error('Search was aborted');
     }

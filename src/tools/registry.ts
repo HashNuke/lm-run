@@ -1,5 +1,5 @@
 /**
- * Tool registry for managing available tools in llm-run
+ * Tool registry for managing available tools in lm-run
  */
 
 import { tool } from 'ai';
@@ -53,11 +53,11 @@ export class ToolRegistry {
     if (this.yoloMode) {
       return true;
     }
-    
+
     if (this.deniedTools.has(toolName)) {
       return false;
     }
-    
+
     return this.allowedTools.has(toolName);
   }
 
@@ -110,20 +110,20 @@ export class ToolRegistry {
    * Execute a tool by name with parameters
    */
   async executeTool(
-    toolName: string, 
-    params: any, 
+    toolName: string,
+    params: any,
     signal: AbortSignal = new AbortController().signal
   ) {
     const tool = this.getTool(toolName);
-    
+
     if (!tool) {
       throw new Error(`Tool '${toolName}' not found`);
     }
-    
+
     if (!this.isToolAllowed(toolName)) {
       throw new Error(`Tool '${toolName}' is not allowed to execute`);
     }
-    
+
     return await tool.validateBuildAndExecute(params, signal);
   }
 
@@ -132,28 +132,28 @@ export class ToolRegistry {
    */
   getAISDKToolSchemas(): Record<string, any> {
     const result: Record<string, any> = {};
-    
+
     this.getAllTools().forEach(toolDef => {
       if (this.isToolAllowed(toolDef.name)) {
         // Convert schema to Zod if it's not already
         const zodSchema = this.ensureZodSchema(toolDef.schema);
-        
+
         result[toolDef.name] = tool({
           description: toolDef.description,
           inputSchema: zodSchema,
           execute: async (params: any) => {
             const result = await this.executeTool(toolDef.name, params);
-            
+
             if (result.error) {
               throw new Error(result.error.message);
             }
-            
+
             return result.llmContent;
           }
         });
       }
     });
-    
+
     return result;
   }
 
@@ -165,7 +165,7 @@ export class ToolRegistry {
     if (schema && typeof schema === 'object' && '_def' in schema) {
       return schema;
     }
-    
+
     // Convert JSON schema to Zod schema
     return this.jsonSchemaToZod(schema);
   }
@@ -179,11 +179,11 @@ export class ToolRegistry {
     }
 
     const shape: Record<string, z.ZodTypeAny> = {};
-    
+
     for (const [key, prop] of Object.entries(schema.properties || {})) {
       const property = prop as any;
       let zodType: z.ZodTypeAny;
-      
+
       switch (property.type) {
         case 'string':
           zodType = z.string();
@@ -204,12 +204,12 @@ export class ToolRegistry {
         default:
           zodType = z.unknown();
       }
-      
+
       // Add description if available
       if (property.description) {
         zodType = zodType.describe(property.description);
       }
-      
+
       // Add constraints if available
       if (property.minimum !== undefined && zodType instanceof z.ZodNumber) {
         zodType = zodType.min(property.minimum);
@@ -217,15 +217,15 @@ export class ToolRegistry {
       if (property.maximum !== undefined && zodType instanceof z.ZodNumber) {
         zodType = zodType.max(property.maximum);
       }
-      
+
       // Make optional if not in required array
       if (!schema.required || !schema.required.includes(key)) {
         zodType = zodType.optional();
       }
-      
+
       shape[key] = zodType;
     }
-    
+
     return z.object(shape);
   }
 
@@ -270,7 +270,7 @@ export class ToolRegistry {
   async registerMCPTools(serverName: string, tools: Map<string, MCPToolInfo>): Promise<void> {
     // Clear existing tools from this server
     this.unregisterMCPTools(serverName);
-    
+
     // Create wrappers and register
     const wrappers = createMCPToolWrappers(tools);
     for (const wrapper of wrappers) {
@@ -284,13 +284,13 @@ export class ToolRegistry {
    */
   unregisterMCPTools(serverName: string): void {
     const toRemove: string[] = [];
-    
+
     for (const [name, tool] of this.mcpTools) {
       if (name.startsWith(`mcp__${serverName}__`)) {
         toRemove.push(name);
       }
     }
-    
+
     for (const name of toRemove) {
       this.mcpTools.delete(name);
       logger.debug(`Unregistered MCP tool: ${name}`);
@@ -336,7 +336,7 @@ export class ToolRegistry {
         }
 
         const { serverName, toolName: mcpToolName } = parsed;
-        
+
         // Check if server is configured
         const client = mcpManager.getClient(serverName);
         if (!client) {
@@ -350,7 +350,7 @@ export class ToolRegistry {
           mcpToolsToCheck.set(serverName, []);
         }
         mcpToolsToCheck.get(serverName)!.push(mcpToolName);
-        
+
         // Temporarily mark as valid, will verify after connection
         result.valid.push(toolName);
         result.warnings.push(`Tool ${toolName} requires MCP server '${serverName}' to be connected`);
@@ -396,7 +396,7 @@ export class ToolRegistry {
     denied: number;
   } {
     const byKind: Record<string, number> = {};
-    
+
     this.getAllTools().forEach(tool => {
       byKind[tool.kind] = (byKind[tool.kind] || 0) + 1;
     });

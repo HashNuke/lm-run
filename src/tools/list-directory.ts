@@ -1,5 +1,5 @@
 /**
- * List directory tool implementation for llm-run
+ * List directory tool implementation for lm-run
  * Based on Gemini CLI list_directory tool
  */
 
@@ -52,10 +52,10 @@ class ListDirectoryToolInvocation extends BaseToolInvocation<ListDirectoryToolPa
     try {
       // Use default path if not provided - handle case where params might be undefined
       const targetPath = (this.params && this.params.absolute_path) || process.cwd();
-      
+
       // Check if path exists and is accessible
       await fs.access(targetPath, fs.constants.R_OK);
-      
+
       // Check if it's a directory
       const stats = await fs.stat(targetPath);
       if (!stats.isDirectory()) {
@@ -71,24 +71,24 @@ class ListDirectoryToolInvocation extends BaseToolInvocation<ListDirectoryToolPa
 
       // Read directory contents
       const entries = await fs.readdir(targetPath);
-      
+
       // Filter hidden files if requested
-      const filteredEntries = (this.params && this.params.include_hidden) 
-        ? entries 
+      const filteredEntries = (this.params && this.params.include_hidden)
+        ? entries
         : entries.filter(entry => !entry.startsWith('.'));
 
       // Get detailed information for each entry if requested
       const fileInfos: FileInfo[] = [];
-      
+
       for (const entry of filteredEntries) {
         const entryPath = path.join(targetPath, entry);
-        
+
         try {
           const entryStats = await fs.lstat(entryPath); // Use lstat to detect symlinks
-          
+
           const fileInfo: FileInfo = {
             name: entry,
-            type: entryStats.isDirectory() ? 'directory' : 
+            type: entryStats.isDirectory() ? 'directory' :
                   entryStats.isSymbolicLink() ? 'symlink' : 'file',
           };
 
@@ -128,22 +128,22 @@ class ListDirectoryToolInvocation extends BaseToolInvocation<ListDirectoryToolPa
         // Detailed format
         llmContent += 'Type       Size       Modified                 Name\n';
         llmContent += '-----      ----       --------                 ----\n';
-        
+
         for (const info of fileInfos) {
-          const typeSymbol = info.type === 'directory' ? 'd' : 
+          const typeSymbol = info.type === 'directory' ? 'd' :
                            info.type === 'symlink' ? 'l' : '-';
           const size = info.size !== undefined ? this.formatSize(info.size) : '-';
           const modified = info.modified ? info.modified.toISOString().split('T')[0] : '-';
-          
+
           llmContent += `${typeSymbol}          ${size.padStart(8)}   ${modified}   ${info.name}\n`;
         }
-        
+
         returnDisplay = llmContent;
       } else {
         // Simple format
         const directories = fileInfos.filter(f => f.type === 'directory');
         const files = fileInfos.filter(f => f.type !== 'directory');
-        
+
         if (directories.length > 0) {
           llmContent += `Directories (${directories.length}):\n`;
           directories.forEach(dir => {
@@ -151,7 +151,7 @@ class ListDirectoryToolInvocation extends BaseToolInvocation<ListDirectoryToolPa
           });
           llmContent += '\n';
         }
-        
+
         if (files.length > 0) {
           llmContent += `Files (${files.length}):\n`;
           files.forEach(file => {
@@ -159,11 +159,11 @@ class ListDirectoryToolInvocation extends BaseToolInvocation<ListDirectoryToolPa
             llmContent += `  ${file.name}${suffix}\n`;
           });
         }
-        
+
         if (fileInfos.length === 0) {
           llmContent += 'Directory is empty.\n';
         }
-        
+
         returnDisplay = fileInfos.map(f => {
           const prefix = f.type === 'directory' ? '📁 ' : '📄 ';
           return `${prefix}${f.name}`;
@@ -179,7 +179,7 @@ class ListDirectoryToolInvocation extends BaseToolInvocation<ListDirectoryToolPa
     } catch (error) {
       let errorType: ToolErrorType;
       let llmContent: string;
-      
+
       if (error instanceof Error) {
         if (error.message.includes('ENOENT') || error.message.includes('no such file')) {
           errorType = ToolErrorType.FILE_NOT_FOUND;
@@ -209,11 +209,11 @@ class ListDirectoryToolInvocation extends BaseToolInvocation<ListDirectoryToolPa
 
   private formatSize(bytes: number): string {
     if (bytes === 0) return '0B';
-    
+
     const units = ['B', 'KB', 'MB', 'GB'];
     const k = 1024;
     const i = Math.floor(Math.log(bytes) / Math.log(k));
-    
+
     return `${(bytes / Math.pow(k, i)).toFixed(1)}${units[i]}`;
   }
 

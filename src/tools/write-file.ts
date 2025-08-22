@@ -1,5 +1,5 @@
 /**
- * Write file tool implementation for llm-run
+ * Write file tool implementation for lm-run
  * Based on Gemini CLI write_file tool
  */
 
@@ -44,7 +44,7 @@ class WriteFileToolInvocation extends BaseToolInvocation<WriteFileToolParams, To
       // Check if file already exists to determine if we're creating or overwriting
       let isNewFile = false;
       let originalSize = 0;
-      
+
       try {
         const stats = await fs.stat(this.params.file_path);
         originalSize = stats.size;
@@ -59,7 +59,7 @@ class WriteFileToolInvocation extends BaseToolInvocation<WriteFileToolParams, To
       const newSize = Buffer.byteLength(this.params.content, 'utf-8');
       const lines = this.params.content.split('\n').length;
       const fileName = path.basename(this.params.file_path);
-      
+
       const action = isNewFile ? 'Created' : 'Overwrote';
       const summary = `${action} ${fileName} with ${lines} lines (${newSize} bytes)`;
 
@@ -80,7 +80,7 @@ Content: ${lines} lines, ${newSize} bytes`;
     } catch (error) {
       let errorType: ToolErrorType;
       let llmContent: string;
-      
+
       if (error instanceof Error) {
         if (error.message.includes('EACCES') || error.message.includes('permission denied')) {
           errorType = ToolErrorType.PERMISSION_DENIED;

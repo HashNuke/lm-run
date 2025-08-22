@@ -1,5 +1,5 @@
 /**
- * Search file content tool implementation for llm-run
+ * Search file content tool implementation for lm-run
  * Based on Gemini CLI search_file_content tool
  */
 
@@ -56,13 +56,13 @@ class SearchFileContentToolInvocation extends BaseToolInvocation<SearchFileConte
     try {
       const searchPath = this.params.path ? path.resolve(this.params.path) : process.cwd();
       const maxResults = this.params.max_results || 100;
-      
+
       // Ensure search path exists
       await fs.access(searchPath, fs.constants.R_OK);
       const stats = await fs.stat(searchPath);
-      
+
       let filesToSearch: string[] = [];
-      
+
       if (stats.isFile()) {
         filesToSearch = [searchPath];
       } else if (stats.isDirectory()) {
@@ -81,7 +81,7 @@ class SearchFileContentToolInvocation extends BaseToolInvocation<SearchFileConte
       // Create regex pattern
       const flags = this.params.case_sensitive ? 'g' : 'gi';
       let regex: RegExp;
-      
+
       try {
         regex = new RegExp(this.params.pattern, flags);
       } catch (error) {
@@ -93,22 +93,22 @@ class SearchFileContentToolInvocation extends BaseToolInvocation<SearchFileConte
       // Search through files
       const results: SearchResult[] = [];
       let filesSearched = 0;
-      
+
       for (const filePath of filesToSearch) {
         if (results.length >= maxResults) break;
-        
+
         try {
           const content = await fs.readFile(filePath, 'utf-8');
           const lines = content.split('\n');
-          
+
           for (let i = 0; i < lines.length; i++) {
             const line = lines[i];
             const matches = line.match(regex);
-            
+
             if (matches) {
               for (const match of matches) {
                 if (results.length >= maxResults) break;
-                
+
                 results.push({
                   file: filePath,
                   line: i + 1,
@@ -117,10 +117,10 @@ class SearchFileContentToolInvocation extends BaseToolInvocation<SearchFileConte
                 });
               }
             }
-            
+
             if (results.length >= maxResults) break;
           }
-          
+
           filesSearched++;
         } catch (error) {
           // Skip files that can't be read (binary, permission issues, etc.)
@@ -130,21 +130,21 @@ class SearchFileContentToolInvocation extends BaseToolInvocation<SearchFileConte
 
       // Format results
       const summary = `Found ${results.length} matches in ${filesSearched} files`;
-      
+
       let llmContent = `Search Results for pattern: "${this.params.pattern}"\n`;
       llmContent += `Search path: ${searchPath}\n`;
       llmContent += `Files searched: ${filesSearched}\n`;
       llmContent += `Matches found: ${results.length}\n\n`;
 
       let returnDisplay = '';
-      
+
       if (results.length === 0) {
         llmContent += 'No matches found.\n';
         returnDisplay = 'No matches found';
       } else {
         // Group results by file
         const resultsByFile = new Map<string, SearchResult[]>();
-        
+
         for (const result of results) {
           if (!resultsByFile.has(result.file)) {
             resultsByFile.set(result.file, []);
@@ -155,7 +155,7 @@ class SearchFileContentToolInvocation extends BaseToolInvocation<SearchFileConte
         for (const [filePath, fileResults] of resultsByFile) {
           const relativePath = path.relative(searchPath, filePath);
           llmContent += `\n=== ${relativePath} (${fileResults.length} matches) ===\n`;
-          
+
           for (const result of fileResults) {
             llmContent += `Line ${result.line}: ${result.content}\n`;
           }
@@ -166,7 +166,7 @@ class SearchFileContentToolInvocation extends BaseToolInvocation<SearchFileConte
           const relativePath = path.relative(searchPath, result.file);
           return `${relativePath}:${result.line}: ${result.content}`;
         }).join('\n');
-        
+
         if (results.length > 10) {
           returnDisplay += `\n... and ${results.length - 10} more matches`;
         }
@@ -185,7 +185,7 @@ class SearchFileContentToolInvocation extends BaseToolInvocation<SearchFileConte
     } catch (error) {
       let errorType: ToolErrorType;
       let llmContent: string;
-      
+
       if (error instanceof Error) {
         if (error.message.includes('ENOENT') || error.message.includes('no such file')) {
           errorType = ToolErrorType.FILE_NOT_FOUND;
@@ -215,13 +215,13 @@ class SearchFileContentToolInvocation extends BaseToolInvocation<SearchFileConte
 
   private async findFiles(dirPath: string, includePattern?: string): Promise<string[]> {
     const files: string[] = [];
-    
+
     try {
       const entries = await fs.readdir(dirPath, { withFileTypes: true });
-      
+
       for (const entry of entries) {
         const fullPath = path.join(dirPath, entry.name);
-        
+
         if (entry.isDirectory() && !entry.name.startsWith('.')) {
           // Recursively search subdirectories (but skip hidden dirs)
           const subFiles = await this.findFiles(fullPath, includePattern);
@@ -234,7 +234,7 @@ class SearchFileContentToolInvocation extends BaseToolInvocation<SearchFileConte
               continue;
             }
           }
-          
+
           // Skip binary files and common non-text files
           const ext = path.extname(entry.name).toLowerCase();
           const textExtensions = [
@@ -243,7 +243,7 @@ class SearchFileContentToolInvocation extends BaseToolInvocation<SearchFileConte
             '.php', '.rb', '.go', '.rs', '.swift', '.kt', '.scala', '.clj', '.hs',
             '.sql', '.r', '.m', '.pl', '.lua', '.vim', '.zsh', '.fish', '.ps1',
           ];
-          
+
           if (ext === '' || textExtensions.includes(ext)) {
             files.push(fullPath);
           }
@@ -252,7 +252,7 @@ class SearchFileContentToolInvocation extends BaseToolInvocation<SearchFileConte
     } catch (error) {
       // Skip directories we can't read
     }
-    
+
     return files;
   }
 }

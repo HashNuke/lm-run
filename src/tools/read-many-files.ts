@@ -1,5 +1,5 @@
 /**
- * Read many files tool implementation for llm-run
+ * Read many files tool implementation for lm-run
  * Based on Gemini CLI read_many_files tool
  */
 
@@ -58,9 +58,9 @@ class ReadManyFilesToolInvocation extends BaseToolInvocation<ReadManyFilesToolPa
     try {
       const maxFiles = this.params.max_files || 50;
       const maxFileSize = this.params.max_file_size || 1024 * 1024; // 1MB default
-      
+
       let filesToRead = this.params.file_paths.slice(0, maxFiles);
-      
+
       // Apply glob filtering if specified
       if (this.params.glob_pattern) {
         const regex = this.globToRegex(this.params.glob_pattern);
@@ -73,7 +73,7 @@ class ReadManyFilesToolInvocation extends BaseToolInvocation<ReadManyFilesToolPa
       const results: FileReadResult[] = [];
       let totalSize = 0;
       let successCount = 0;
-      
+
       for (const filePath of filesToRead) {
         try {
           // Validate path
@@ -88,7 +88,7 @@ class ReadManyFilesToolInvocation extends BaseToolInvocation<ReadManyFilesToolPa
 
           // Check if file exists and get stats
           const stats = await fs.stat(filePath);
-          
+
           if (stats.isDirectory()) {
             results.push({
               path: filePath,
@@ -111,7 +111,7 @@ class ReadManyFilesToolInvocation extends BaseToolInvocation<ReadManyFilesToolPa
           // Read file content
           const content = await fs.readFile(filePath, 'utf-8');
           const lines = content.split('\n').length;
-          
+
           results.push({
             path: filePath,
             success: true,
@@ -119,13 +119,13 @@ class ReadManyFilesToolInvocation extends BaseToolInvocation<ReadManyFilesToolPa
             size: stats.size,
             lines,
           });
-          
+
           totalSize += stats.size;
           successCount++;
 
         } catch (error) {
           let errorMessage = 'Unknown error';
-          
+
           if (error instanceof Error) {
             if (error.message.includes('ENOENT')) {
               errorMessage = 'File not found';
@@ -137,7 +137,7 @@ class ReadManyFilesToolInvocation extends BaseToolInvocation<ReadManyFilesToolPa
               errorMessage = error.message;
             }
           }
-          
+
           results.push({
             path: filePath,
             success: false,
@@ -150,31 +150,31 @@ class ReadManyFilesToolInvocation extends BaseToolInvocation<ReadManyFilesToolPa
       const requestedCount = this.params.file_paths.length;
       const filteredCount = filesToRead.length;
       const failureCount = results.length - successCount;
-      
+
       const summary = `Read ${successCount}/${requestedCount} files successfully (${totalSize} bytes total)`;
-      
+
       // Generate LLM content
       let llmContent = `Multi-file read operation completed\n`;
       llmContent += `Files requested: ${requestedCount}\n`;
-      
+
       if (this.params.glob_pattern) {
         llmContent += `Files after glob filter: ${filteredCount}\n`;
       }
-      
+
       llmContent += `Files successfully read: ${successCount}\n`;
       llmContent += `Files failed: ${failureCount}\n`;
       llmContent += `Total size read: ${totalSize} bytes\n\n`;
 
       // Add successful file contents
       const successfulResults = results.filter(r => r.success);
-      
+
       if (successfulResults.length === 0) {
         llmContent += 'No files were successfully read.\n';
-        
+
         // Show error summary
         const errorSummary = results.map(r => `${r.path}: ${r.error}`).join('\n');
         llmContent += '\nErrors:\n' + errorSummary;
-        
+
         return {
           summary,
           llmContent,
@@ -204,22 +204,22 @@ class ReadManyFilesToolInvocation extends BaseToolInvocation<ReadManyFilesToolPa
 
       // Generate user display
       let returnDisplay = `Successfully read ${successCount} files:\n\n`;
-      
+
       for (const result of successfulResults.slice(0, 3)) { // Show first 3 files in detail
         const relativePath = result.path.replace(process.cwd(), '.');
         returnDisplay += `**${relativePath}** (${result.lines} lines)\n`;
-        
+
         // Show first few lines of content
         const contentLines = result.content!.split('\n');
         const previewLines = contentLines.slice(0, 5);
         returnDisplay += previewLines.join('\n');
-        
+
         if (contentLines.length > 5) {
           returnDisplay += `\n... (${contentLines.length - 5} more lines)`;
         }
         returnDisplay += '\n\n';
       }
-      
+
       if (successfulResults.length > 3) {
         returnDisplay += `... and ${successfulResults.length - 3} more files`;
       }
@@ -233,7 +233,7 @@ class ReadManyFilesToolInvocation extends BaseToolInvocation<ReadManyFilesToolPa
     } catch (error) {
       let errorType: ToolErrorType;
       let llmContent: string;
-      
+
       if (error instanceof Error) {
         errorType = ToolErrorType.READ_CONTENT_FAILURE;
         llmContent = `Could not read files. ${error.message}`;
@@ -331,7 +331,7 @@ export class ReadManyFilesTool extends BaseTool<ReadManyFilesToolParams, ToolRes
       return 'max_files must be between 1 and 100.';
     }
 
-    if (params.max_file_size !== undefined && 
+    if (params.max_file_size !== undefined &&
         (params.max_file_size < 1024 || params.max_file_size > 10 * 1024 * 1024)) {
       return 'max_file_size must be between 1KB and 10MB.';
     }

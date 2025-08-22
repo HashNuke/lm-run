@@ -1,5 +1,5 @@
 /**
- * Replace tool implementation for llm-run
+ * Replace tool implementation for lm-run
  * Based on Gemini CLI replace tool for editing files
  */
 
@@ -36,7 +36,7 @@ class ReplaceToolInvocation extends BaseToolInvocation<ReplaceToolParams, ToolRe
 
   getDescription(): string {
     const relativePath = this.params.file_path.replace(process.cwd(), '.');
-    const oldPreview = this.params.old_string.length > 30 
+    const oldPreview = this.params.old_string.length > 30
       ? this.params.old_string.substring(0, 30) + '...'
       : this.params.old_string;
     return `Replacing "${oldPreview}" in ${relativePath}`;
@@ -50,7 +50,7 @@ class ReplaceToolInvocation extends BaseToolInvocation<ReplaceToolParams, ToolRe
     try {
       // Check if file exists and is readable
       await fs.access(this.params.file_path, fs.constants.R_OK);
-      
+
       // Check if it's a file (not directory)
       const stats = await fs.stat(this.params.file_path);
       if (stats.isDirectory()) {
@@ -66,7 +66,7 @@ class ReplaceToolInvocation extends BaseToolInvocation<ReplaceToolParams, ToolRe
 
       // Read file content
       const originalContent = await fs.readFile(this.params.file_path, 'utf-8');
-      
+
       // Check if old_string exists in the file
       if (!originalContent.includes(this.params.old_string)) {
         return {
@@ -90,7 +90,7 @@ class ReplaceToolInvocation extends BaseToolInvocation<ReplaceToolParams, ToolRe
       )) || []).length;
 
       // Verify expected replacements if specified
-      if (this.params.expected_replacements !== undefined && 
+      if (this.params.expected_replacements !== undefined &&
           actualReplacements !== this.params.expected_replacements) {
         return {
           llmContent: `Expected ${this.params.expected_replacements} replacements, but found ${actualReplacements} occurrences.`,
@@ -110,7 +110,7 @@ class ReplaceToolInvocation extends BaseToolInvocation<ReplaceToolParams, ToolRe
       const originalLines = originalContent.split('\n').length;
       const newLines = newContent.split('\n').length;
       const lineDiff = newLines - originalLines;
-      
+
       const summary = `Made ${actualReplacements} replacement${actualReplacements !== 1 ? 's' : ''} in ${fileName}`;
 
       let llmContent = `File edited successfully.
@@ -135,7 +135,7 @@ Lines after: ${newLines}`;
     } catch (error) {
       let errorType: ToolErrorType;
       let llmContent: string;
-      
+
       if (error instanceof Error) {
         if (error.message.includes('ENOENT') || error.message.includes('no such file')) {
           errorType = ToolErrorType.FILE_NOT_FOUND;
@@ -166,18 +166,18 @@ Lines after: ${newLines}`;
   private generateDiffPreview(original: string, modified: string): string {
     const originalLines = original.split('\n');
     const modifiedLines = modified.split('\n');
-    
+
     let diff = `--- ${path.basename(this.params.file_path)} (original)\n`;
     diff += `+++ ${path.basename(this.params.file_path)} (modified)\n`;
-    
+
     // Simple line-by-line diff (not as sophisticated as git diff)
     const maxLines = Math.max(originalLines.length, modifiedLines.length);
     let diffLines = 0;
-    
+
     for (let i = 0; i < maxLines && diffLines < 10; i++) {
       const origLine = originalLines[i];
       const modLine = modifiedLines[i];
-      
+
       if (origLine !== modLine) {
         if (origLine !== undefined) {
           diff += `-${origLine}\n`;
@@ -189,11 +189,11 @@ Lines after: ${newLines}`;
         }
       }
     }
-    
+
     if (diffLines >= 10) {
       diff += '... (diff truncated)\n';
     }
-    
+
     return diff;
   }
 }

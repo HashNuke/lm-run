@@ -4,7 +4,7 @@ import * as path from 'path';
 import { globalConfigDir } from './config';
 
 const LOG_DIR = globalConfigDir();
-const LOG_FILE = path.join(LOG_DIR, 'llm-run.log');
+const LOG_FILE = path.join(LOG_DIR, 'lm-run.log');
 
 if (!fs.existsSync(LOG_DIR)) {
   fs.mkdirSync(LOG_DIR, { recursive: true });
@@ -20,7 +20,7 @@ export function createLogger(config: LoggerConfig = {}): Logger<ILogObj> {
   const { isInteractive = false } = config;
 
   const logger = new Logger<ILogObj>({
-    name: 'llm-run',
+    name: 'lm-run',
     minLevel: process.env.DEBUG ? 0 : 3,
     type: isInteractive ? 'pretty' : 'hidden', // Use hidden to disable console output completely
     prettyLogTemplate: '{{yyyy}}-{{mm}}-{{dd}} {{hh}}:{{MM}}:{{ss}} {{logLevelName}} ',

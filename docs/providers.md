@@ -1,20 +1,20 @@
 # Provider Configuration
 
-llm-run supports dynamic provider loading through integration with [models.dev](https://models.dev). This means you can use any AI provider without it being bundled with llm-run.
+lm-run supports dynamic provider loading through integration with [models.dev](https://models.dev). This means you can use any AI provider without it being bundled with lm-run.
 
 ## How Dynamic Provider Loading Works
 
-1. **On-demand Installation**: When you specify a provider that isn't installed, llm-run will tell you exactly how to install it
-2. **Automatic Detection**: llm-run uses the [models.dev](https://models.dev) API to get the latest provider information  
+1. **On-demand Installation**: When you specify a provider that isn't installed, lm-run will tell you exactly how to install it
+2. **Automatic Detection**: lm-run uses the [models.dev](https://models.dev) API to get the latest provider information
 3. **Environment Setup**: You'll get instructions for required environment variables
 
 ## Built-in Providers
 
-These providers are currently included with llm-run:
+These providers are currently included with lm-run:
 
 ### Google (Gemini)
 
-To use Google's Gemini models with llm-run, you need to configure your API key:
+To use Google's Gemini models with lm-run, you need to configure your API key:
 
 1. Get an API key from [Google AI Studio](https://aistudio.google.com/apikey)
 2. Set the environment variable:
@@ -34,12 +34,12 @@ To use Google's Gemini models with llm-run, you need to configure your API key:
 bun run chat:google
 
 # Specify a different model
-llm-run --provider google --model gemini-1.5-pro
+lm-run --provider google --model gemini-1.5-pro
 ```
 
 ### Groq
 
-To use Groq models with llm-run, you need to configure your API key:
+To use Groq models with lm-run, you need to configure your API key:
 
 1. Get an API key from [Groq Console](https://console.groq.com/keys)
 2. Set the environment variable:
@@ -64,7 +64,7 @@ To use Groq models with llm-run, you need to configure your API key:
 bun run chat:groq
 
 # Specify a different model
-llm-run --provider groq --model llama-3.3-70b-versatile
+lm-run --provider groq --model moonshot/kimi-k2-instruct
 ```
 
 ## Adding New Providers
@@ -73,18 +73,18 @@ To use a provider that isn't built-in (like OpenAI, Anthropic, etc.):
 
 1. Try using the provider:
    ```bash
-   llm-run --provider openai --model gpt-4
+   lm-run --provider openai --model gpt-4
    ```
 
 2. llm-run will show you installation instructions:
    ```
    Provider 'openai' is not installed.
-   
+
    To use the 'openai' provider:
-   
+
    1. Install the package:
       bun add @ai-sdk/openai
-   
+
    2. Set the required environment variables:
       export OPENAI_API_KEY=your_openai_api_key_here
    ```

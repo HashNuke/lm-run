@@ -1,10 +1,10 @@
 {
-  "name": "llm-run",
+  "name": "lm-run",
   "module": "index.ts",
   "type": "module",
   "private": true,
   "scripts": {
-    "build": "bun build index.ts --outfile dist/llm-run --target bun",
+    "build": "bun build index.ts --outfile dist/lm-run --target bun",
     "chat": "bun run index.ts --chat --yolo --mcp-config sample-mcp.json --system-prompt \"You are an interactive CLI tool that helps users with software engineering tasks. Use the tools available to you to assist the user\"",
     "run": "bun run index.ts --run --yolo --mcp-config sample-mcp.json --system-prompt \"You are a helpful AI assistant\"",
     "stream": "bun run index.ts --stream",

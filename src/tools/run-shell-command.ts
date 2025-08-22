@@ -1,5 +1,5 @@
 /**
- * Run shell command tool implementation for llm-run
+ * Run shell command tool implementation for lm-run
  * Based on Gemini CLI run_shell_command tool
  */
 
@@ -33,21 +33,21 @@ class RunShellCommandToolInvocation extends BaseToolInvocation<RunShellCommandTo
 
   getDescription(): string {
     let description = `${this.params.command}`;
-    
+
     if (this.params.directory) {
       description += ` [in ${this.params.directory}]`;
     }
-    
+
     if (this.params.description) {
       description += ` (${this.params.description.replace(/\n/g, ' ')})`;
     }
-    
+
     return description;
   }
 
   override async shouldConfirmExecute(_abortSignal: AbortSignal): Promise<ToolCallConfirmationDetails | false> {
     const rootCommand = this.extractRootCommand(this.params.command);
-    
+
     if (this.allowedCommands.has(rootCommand)) {
       return false; // Already approved
     }
@@ -78,7 +78,7 @@ class RunShellCommandToolInvocation extends BaseToolInvocation<RunShellCommandTo
     }
 
     return new Promise((resolve) => {
-      const cwd = this.params.directory 
+      const cwd = this.params.directory
         ? path.resolve(process.cwd(), this.params.directory)
         : process.cwd();
 
@@ -119,7 +119,7 @@ class RunShellCommandToolInvocation extends BaseToolInvocation<RunShellCommandTo
       child.stdout?.on('data', (data) => {
         const chunk = data.toString();
         stdout += chunk;
-        
+
         if (updateOutput) {
           updateOutput(stdout);
         }
@@ -129,7 +129,7 @@ class RunShellCommandToolInvocation extends BaseToolInvocation<RunShellCommandTo
       child.stderr?.on('data', (data) => {
         const chunk = data.toString();
         stderr += chunk;
-        
+
         if (updateOutput) {
           updateOutput(stdout + (stderr ? `\nSTDERR:\n${stderr}` : ''));
         }
@@ -138,7 +138,7 @@ class RunShellCommandToolInvocation extends BaseToolInvocation<RunShellCommandTo
       child.on('error', (error) => {
         isCompleted = true;
         signal.removeEventListener('abort', abortHandler);
-        
+
         resolve({
           llmContent: `Command failed to start: ${error.message}`,
           returnDisplay: `Error: ${error.message}`,
@@ -154,7 +154,7 @@ class RunShellCommandToolInvocation extends BaseToolInvocation<RunShellCommandTo
         signal.removeEventListener('abort', abortHandler);
 
         const wasAborted = signal.aborted || signalName === 'SIGTERM' || signalName === 'SIGKILL';
-        
+
         let llmContent = '';
         let returnDisplay = '';
 
@@ -190,7 +190,7 @@ class RunShellCommandToolInvocation extends BaseToolInvocation<RunShellCommandTo
         }
 
         const fileName = this.params.directory ? path.basename(this.params.directory) : 'current';
-        const summary = wasAborted 
+        const summary = wasAborted
           ? `Command cancelled in ${fileName}`
           : `Command completed in ${fileName} (exit code: ${exitCode})`;
 
@@ -214,14 +214,14 @@ class RunShellCommandToolInvocation extends BaseToolInvocation<RunShellCommandTo
     const trimmed = command.trim();
     const firstSpace = trimmed.indexOf(' ');
     const rootCmd = firstSpace === -1 ? trimmed : trimmed.substring(0, firstSpace);
-    
+
     // Handle common command prefixes
     if (rootCmd.startsWith('sudo')) {
       const remaining = trimmed.substring(4).trim();
       const nextSpace = remaining.indexOf(' ');
       return nextSpace === -1 ? remaining : remaining.substring(0, nextSpace);
     }
-    
+
     return rootCmd;
   }
 }
@@ -286,7 +286,7 @@ export class RunShellCommandTool extends BaseTool<RunShellCommandToolParams, Too
       if (path.isAbsolute(params.directory)) {
         return 'Directory cannot be absolute. Please use relative paths only.';
       }
-      
+
       // Check for directory traversal attempts
       if (params.directory.includes('..')) {
         return 'Directory cannot contain ".." (parent directory references).';

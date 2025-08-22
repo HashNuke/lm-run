@@ -27,4 +27,4 @@ Whenever we support/implement a new provider, we should add a short note in docs
 # References:
 
 - This is a reference for ai-sdk - https://ai-sdk.dev/llms.txt
-- Model Context Protocol - https://modelcontextprotocol.io/llms.txt - our llm-run would be an mcp client because it would call or interact with other mcp servers.
+- Model Context Protocol - https://modelcontextprotocol.io/llms.txt - our program would be an mcp client because it would call or interact with other mcp servers.

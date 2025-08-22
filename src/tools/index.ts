@@ -1,5 +1,5 @@
 /**
- * Tool system for llm-run
+ * Tool system for lm-run
  * Exports all available tools and tool management utilities
  */
 
@@ -37,7 +37,7 @@ import { ReadManyFilesTool } from './read-many-files.js';
 export function initializeTools(): void {
   // Clear any existing tools
   toolRegistry.clearPermissions();
-  
+
   // Register all tools
   toolRegistry.register(new ReadFileTool());
   toolRegistry.register(new WriteFileTool());
@@ -81,8 +81,8 @@ export function getAISDKToolSchemas() {
  * Execute a tool by name with parameters
  */
 export async function executeTool(
-  toolName: string, 
-  params: any, 
+  toolName: string,
+  params: any,
   signal: AbortSignal = new AbortController().signal
 ) {
   return await toolRegistry.executeTool(toolName, params, signal);
@@ -100,11 +100,11 @@ export function setToolPermissions(options: {
     toolRegistry.setYoloMode(true);
   } else {
     toolRegistry.setYoloMode(false);
-    
+
     if (options.allow) {
       toolRegistry.setAllowedTools(options.allow);
     }
-    
+
     if (options.deny) {
       options.deny.forEach(toolName => toolRegistry.denyTool(toolName));
     }

@@ -1,5 +1,5 @@
 /**
- * Glob tool implementation for llm-run
+ * Glob tool implementation for lm-run
  * Based on Gemini CLI glob tool for file pattern matching
  */
 
@@ -38,16 +38,16 @@ class GlobToolInvocation extends BaseToolInvocation<GlobToolParams, ToolResult> 
 
   async execute(_signal: AbortSignal): Promise<ToolResult> {
     try {
-      const searchDir = this.params.directory 
+      const searchDir = this.params.directory
         ? path.resolve(this.params.directory)
         : process.cwd();
-      
+
       const maxResults = this.params.max_results || 1000;
-      
+
       // Ensure search directory exists
       await fs.access(searchDir, fs.constants.R_OK);
       const stats = await fs.stat(searchDir);
-      
+
       if (!stats.isDirectory()) {
         return {
           llmContent: 'Search path must be a directory.',
@@ -61,25 +61,25 @@ class GlobToolInvocation extends BaseToolInvocation<GlobToolParams, ToolResult> 
 
       // Convert glob pattern to regex
       const regex = this.globToRegex(this.params.pattern);
-      
+
       // Find matching files
       const matches = await this.findMatches(searchDir, regex, maxResults);
-      
+
       // Sort results
       matches.sort((a, b) => {
         // Directories first, then files, alphabetically within each group
         const aIsDir = a.isDirectory;
         const bIsDir = b.isDirectory;
-        
+
         if (aIsDir && !bIsDir) return -1;
         if (!aIsDir && bIsDir) return 1;
-        
+
         return a.relativePath.localeCompare(b.relativePath);
       });
 
       // Format results
       const summary = `Found ${matches.length} files matching "${this.params.pattern}"`;
-      
+
       let llmContent = `Glob search results for pattern: "${this.params.pattern}"\n`;
       llmContent += `Search directory: ${searchDir}\n`;
       llmContent += `Matches found: ${matches.length}\n\n`;
@@ -110,8 +110,8 @@ class GlobToolInvocation extends BaseToolInvocation<GlobToolParams, ToolResult> 
         const typeIndicator = match.isDirectory ? '📁 ' : '📄 ';
         return `${typeIndicator}${match.relativePath}`;
       }).join('\n');
-      
-      const finalDisplay = matches.length > 20 
+
+      const finalDisplay = matches.length > 20
         ? `${returnDisplay}\n... and ${matches.length - 20} more matches`
         : returnDisplay;
 
@@ -124,7 +124,7 @@ class GlobToolInvocation extends BaseToolInvocation<GlobToolParams, ToolResult> 
     } catch (error) {
       let errorType: ToolErrorType;
       let llmContent: string;
-      
+
       if (error instanceof Error) {
         if (error.message.includes('ENOENT') || error.message.includes('no such file')) {
           errorType = ToolErrorType.FILE_NOT_FOUND;
@@ -157,7 +157,7 @@ class GlobToolInvocation extends BaseToolInvocation<GlobToolParams, ToolResult> 
     let regexStr = pattern
       .replace(/\./g, '\\.')        // Escape dots
       .replace(/\?/g, '[^/]')       // ? matches any single character except /
-      .replace(/\*\*/g, '§§§')      // Temporarily replace ** 
+      .replace(/\*\*/g, '§§§')      // Temporarily replace **
       .replace(/\*/g, '[^/]*')      // * matches any characters except /
       .replace(/§§§/g, '.*');       // ** matches any characters including /
 
@@ -171,26 +171,26 @@ class GlobToolInvocation extends BaseToolInvocation<GlobToolParams, ToolResult> 
   }
 
   private async findMatches(
-    dirPath: string, 
-    pattern: RegExp, 
+    dirPath: string,
+    pattern: RegExp,
     maxResults: number,
     currentPath: string = ''
   ): Promise<Array<{ relativePath: string; fullPath: string; isDirectory: boolean }>> {
     const matches: Array<{ relativePath: string; fullPath: string; isDirectory: boolean }> = [];
-    
+
     if (matches.length >= maxResults) {
       return matches;
     }
 
     try {
       const entries = await fs.readdir(dirPath, { withFileTypes: true });
-      
+
       for (const entry of entries) {
         if (matches.length >= maxResults) break;
-        
+
         const relativePath = currentPath ? `${currentPath}/${entry.name}` : entry.name;
         const fullPath = path.join(dirPath, entry.name);
-        
+
         // Test if current path matches the pattern
         if (pattern.test(relativePath)) {
           matches.push({
@@ -199,12 +199,12 @@ class GlobToolInvocation extends BaseToolInvocation<GlobToolParams, ToolResult> 
             isDirectory: entry.isDirectory(),
           });
         }
-        
+
         // Recursively search subdirectories (unless it's a hidden directory)
         if (entry.isDirectory() && !entry.name.startsWith('.')) {
           const subMatches = await this.findMatches(
-            fullPath, 
-            pattern, 
+            fullPath,
+            pattern,
             maxResults - matches.length,
             relativePath
           );
@@ -214,7 +214,7 @@ class GlobToolInvocation extends BaseToolInvocation<GlobToolParams, ToolResult> 
     } catch (error) {
       // Skip directories we can't read
     }
-    
+
     return matches;
   }
 }

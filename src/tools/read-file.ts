@@ -1,5 +1,5 @@
 /**
- * Read file tool implementation for llm-run
+ * Read file tool implementation for lm-run
  * Based on Gemini CLI read_file tool
  */
 
@@ -43,7 +43,7 @@ class ReadFileToolInvocation extends BaseToolInvocation<ReadFileToolParams, Tool
     try {
       // Check if file exists and is readable
       await fs.access(this.params.absolute_path, fs.constants.R_OK);
-      
+
       // Check if it's a file (not directory)
       const stats = await fs.stat(this.params.absolute_path);
       if (stats.isDirectory()) {
@@ -60,16 +60,16 @@ class ReadFileToolInvocation extends BaseToolInvocation<ReadFileToolParams, Tool
       // Read file content
       const content = await fs.readFile(this.params.absolute_path, 'utf-8');
       const lines = content.split('\n');
-      
+
       // Apply offset and limit if specified
       let displayLines = lines;
       let isTruncated = false;
       let linesShown: [number, number] | undefined;
-      
+
       if (this.params.offset !== undefined || this.params.limit !== undefined) {
         const startLine = this.params.offset || 0;
         const endLine = this.params.limit ? startLine + this.params.limit : lines.length;
-        
+
         if (startLine >= lines.length) {
           return {
             llmContent: `Offset ${startLine} is beyond the end of the file (${lines.length} lines)`,
@@ -80,7 +80,7 @@ class ReadFileToolInvocation extends BaseToolInvocation<ReadFileToolParams, Tool
             },
           };
         }
-        
+
         displayLines = lines.slice(startLine, endLine);
         isTruncated = endLine < lines.length;
         linesShown = [startLine + 1, Math.min(endLine, lines.length)];
@@ -89,7 +89,7 @@ class ReadFileToolInvocation extends BaseToolInvocation<ReadFileToolParams, Tool
       // Check for binary content (basic heuristic)
       const displayContent = displayLines.join('\n');
       const isBinary = /[\x00-\x08\x0E-\x1F\x7F]/.test(displayContent);
-      
+
       if (isBinary) {
         return {
           llmContent: 'File appears to contain binary data and cannot be displayed as text.',
@@ -125,7 +125,7 @@ ${displayContent}`;
     } catch (error) {
       let errorType: ToolErrorType;
       let llmContent: string;
-      
+
       if (error instanceof Error) {
         if (error.message.includes('ENOENT') || error.message.includes('no such file')) {
           errorType = ToolErrorType.FILE_NOT_FOUND;

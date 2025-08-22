@@ -1,7 +1,7 @@
 # Architecture
 
 ## Config
-* Program config dir will be $HOME/.llm-run, or can be overridden by LLMRUN_CONFIG_PATH env var.
+* Program config dir will be $HOME/.lm-run, or can be overridden by LMRUN_CONFIG_PATH env var.
 * This config dir can be used for storing program config, state and history.
 * Within the config dir, we MUST have the following directories:
   * `transcripts` - used to store jsonl files of LLM session transcripts.
@@ -31,7 +31,7 @@ Any provider config provided is most likely env vars. So the provider config mus
   },
   "oneMoreProvider": {
     "config": {inputObjectForProviderCreateFunc},
-  }, 
+  },
 }
 ```
 
@@ -45,8 +45,8 @@ We are going to use the provider registry - https://ai-sdk.dev/docs/reference/ai
 * MCP-provided tools:
   * When we receive allowed tools as `mcp__abc_xyz__anything_goes`, this means the tool `anything_goes` on mcp server `abc_xyz` should be allowed. The `mcp__` prefix indicates that this is a tool provided by an mcp server.
   * We must verify with the MCP server if they support the tool specified. The ideal way to do this is to collect all the mcp tools specified in allowedTools. Group them by mcp server and then make calls to each mcp server to verify if the specified tools are supported.
-* For any other tool that we will be supported by llm-run, the tool name can be specified as is.
-* The allowed-tools-parser can be 
+* For any other tool that we will be supported by lm-run, the tool name can be specified as is.
+* The allowed-tools-parser can be
 
 ### Input and output mechanism
 * Support different Input handlers to accept input and return it as it's value:
@@ -89,9 +89,8 @@ This document https://ai-sdk.dev/docs/ai-sdk-core/tools-and-tool-calling - has d
 * Once we receive the first response message for a session from any LLM model we must create a new session UUID and save a file in the that in the transcripts directory.
 
 ## MCP support
-* Our llm-run program is going to be an MCP cleint
+* Our lm-run program is going to be an MCP cleint
 * AI SDK provides a helper method to retrieve tools supported by an MCP server and closes the connection - [https://ai-sdk.dev/cookbook/node/mcp-tools](https://ai-sdk.dev/cookbook/node/mcp-tools)
 * ModelContextProtocol SDK `@modelcontextprotocol/sdk` has to be used for further integration.
 * Docs to implement an MCP client [https://modelcontextprotocol.io/quickstart/client.md](https://modelcontextprotocol.io/quickstart/client.md)
 * When collecting information to configure the LLM session, the list of allowed tools must be checked for any tool with the “mcp__” prefix
-

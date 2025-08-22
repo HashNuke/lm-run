@@ -3,9 +3,9 @@ import { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
 import { Tool } from '@modelcontextprotocol/sdk/types.js';
-import { 
-  MCPServerConfig, 
-  MCPServerStatus, 
+import {
+  MCPServerConfig,
+  MCPServerStatus,
   MCPToolInfo,
   MCPTransportType,
   formatMCPToolName
@@ -25,7 +25,7 @@ export class MCPClient {
     private readonly config: MCPServerConfig
   ) {
     this.client = new Client({
-      name: `llm-run-mcp-client-${this.serverName}`,
+      name: `lm-run-mcp-client-${this.serverName}`,
       version: '1.0.0',
     });
   }
@@ -87,8 +87,8 @@ export class MCPClient {
     } catch (error: any) {
       this.status = MCPServerStatus.ERROR;
       this.lastError = error;
-      logger.error(`Failed to connect to MCP server ${this.serverName}`, { 
-        error: error.message 
+      logger.error(`Failed to connect to MCP server ${this.serverName}`, {
+        error: error.message
       });
       throw error;
     }
@@ -104,7 +104,7 @@ export class MCPClient {
 
     try {
       logger.info(`Disconnecting from MCP server: ${this.serverName}`);
-      
+
       if (this.transport) {
         await this.client.close();
         this.transport = undefined;
@@ -113,11 +113,11 @@ export class MCPClient {
       this.status = MCPServerStatus.DISCONNECTED;
       this.tools.clear();
       this.lastError = undefined;
-      
+
       logger.info(`Disconnected from MCP server: ${this.serverName}`);
     } catch (error: any) {
-      logger.error(`Error disconnecting from MCP server ${this.serverName}`, { 
-        error: error.message 
+      logger.error(`Error disconnecting from MCP server ${this.serverName}`, {
+        error: error.message
       });
       // Force disconnect state even on error
       this.status = MCPServerStatus.DISCONNECTED;
@@ -155,8 +155,8 @@ export class MCPClient {
     });
 
     childProcess.on('error', (error) => {
-      logger.error(`Failed to spawn MCP server process for ${this.serverName}`, { 
-        error: error.message 
+      logger.error(`Failed to spawn MCP server process for ${this.serverName}`, {
+        error: error.message
       });
       this.lastError = error;
       this.status = MCPServerStatus.ERROR;
@@ -193,12 +193,12 @@ export class MCPClient {
   private async discoverTools(): Promise<void> {
     try {
       logger.debug(`Discovering tools from MCP server: ${this.serverName}`);
-      
+
       const response = await this.client.listTools();
       const tools = response.tools || [];
-      
+
       this.tools.clear();
-      
+
       for (const tool of tools) {
         const globalName = formatMCPToolName(this.serverName, tool.name);
         const toolInfo: MCPToolInfo = {
@@ -209,13 +209,13 @@ export class MCPClient {
         };
         this.tools.set(globalName, toolInfo);
       }
-      
+
       logger.info(`Discovered ${tools.length} tools from MCP server: ${this.serverName}`, {
         tools: tools.map(t => t.name),
       });
     } catch (error: any) {
-      logger.error(`Failed to discover tools from MCP server ${this.serverName}`, { 
-        error: error.message 
+      logger.error(`Failed to discover tools from MCP server ${this.serverName}`, {
+        error: error.message
       });
       throw error;
     }
@@ -231,20 +231,20 @@ export class MCPClient {
 
     try {
       logger.debug(`Calling tool ${toolName} on MCP server ${this.serverName}`, { params });
-      
+
       const response = await this.client.callTool({
         name: toolName,
         arguments: params,
       });
-      
-      logger.debug(`Tool ${toolName} response from MCP server ${this.serverName}`, { 
-        response 
+
+      logger.debug(`Tool ${toolName} response from MCP server ${this.serverName}`, {
+        response
       });
-      
+
       return response;
     } catch (error: any) {
-      logger.error(`Failed to call tool ${toolName} on MCP server ${this.serverName}`, { 
-        error: error.message 
+      logger.error(`Failed to call tool ${toolName} on MCP server ${this.serverName}`, {
+        error: error.message
       });
       throw error;
     }

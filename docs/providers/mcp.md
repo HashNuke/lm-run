@@ -7,10 +7,8 @@ MCP support in llm-run allows you to connect to external MCP servers and use the
 ### MCP Server Configuration File
 
 Create an `mcpServers.json` file in one of these locations:
-- `.tava/mcpServers.json` (project-specific)
-- `.llm-run/mcpServers.json` (project-specific)
+- `.lm-run/mcpServers.json` (project-specific)
 - `mcpServers.json` (project root)
-- `~/.tava/mcpServers.json` (global)
 - `~/.llm-run/mcpServers.json` (global)
 
 Example configuration:
@@ -61,13 +59,13 @@ For remote MCP servers using HTTP:
 
 ```bash
 # Use MCP configuration from default locations
-llm-run --chat --mcp-config
+lm-run --chat --mcp-config
 
 # Use specific MCP configuration file
-llm-run --chat --mcp-config /path/to/mcpServers.json
+lm-run --chat --mcp-config /path/to/mcpServers.json
 
 # Use MCP configuration with allowed tools
-llm-run --chat --mcp-config --allow "read_file,mcp__filesystem__list_files"
+lm-run --chat --mcp-config --allow "read_file,mcp__filesystem__list_files"
 ```
 
 ### Tool Naming
@@ -102,12 +100,12 @@ Set the environment variables before running:
 ```bash
 export MCP_SERVER_URL="https://my-mcp-server.com"
 export MCP_TOKEN="your-token-here"
-llm-run --chat --mcp-config
+lm-run --chat --mcp-config
 ```
 
 ## Tool Validation
 
-When using `--allow` with MCP tools, llm-run will:
+When using `--allow` with MCP tools, lm-run will:
 1. Check if the MCP server is configured
 2. Connect to the server and verify the tool exists
 3. Warn about any invalid or unavailable tools

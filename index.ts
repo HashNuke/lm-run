@@ -53,7 +53,7 @@ async function main() {
         default: false,
       },
       run: {
-        type: "boolean", 
+        type: "boolean",
         default: false,
       },
       stream: {
@@ -84,14 +84,14 @@ async function main() {
   const mcpConfig = values["mcp-config"] as string | undefined;
   const providerConfig = values["provider-config"] as string | undefined;
   const promptFlag = values.p as string;
-  
+
   // Extract mode options
   const chatMode = values.chat as boolean;
   const runMode = values.run as boolean;
   const streamMode = values.stream as boolean;
   const helpFlag = values.help as boolean;
   const listProvidersFlag = values["list-providers"] as boolean;
-  
+
   // Show help if requested
   if (helpFlag) {
     showHelp();
@@ -119,21 +119,21 @@ async function main() {
     try {
       // Parse the JSON configuration
       const parsedConfig = JSON.parse(modelConfigJson);
-      
+
       // Validate the structure - either single model or multi-mode
-      const isSingleModel = typeof parsedConfig === 'object' && 
-                           'provider' in parsedConfig && 
+      const isSingleModel = typeof parsedConfig === 'object' &&
+                           'provider' in parsedConfig &&
                            'model' in parsedConfig &&
                            !('lite' in parsedConfig || 'work' in parsedConfig || 'think' in parsedConfig);
-      
+
       const isMultiMode = typeof parsedConfig === 'object' &&
-                         'lite' in parsedConfig && 
-                         'work' in parsedConfig && 
+                         'lite' in parsedConfig &&
+                         'work' in parsedConfig &&
                          'think' in parsedConfig &&
                          parsedConfig.lite?.provider && parsedConfig.lite?.model &&
                          parsedConfig.work?.provider && parsedConfig.work?.model &&
                          parsedConfig.think?.provider && parsedConfig.think?.model;
-      
+
       if (isSingleModel || isMultiMode) {
         models = parsedConfig;
       } else {
@@ -173,12 +173,12 @@ async function main() {
 
   // Determine mode - check for conflicts and set default
   const modeCount = [chatMode, runMode, streamMode].filter(Boolean).length;
-  
+
   if (modeCount > 1) {
     console.error("Error: Only one mode option can be specified (--chat, --run, or --stream)");
     process.exit(1);
   }
-  
+
   // Default to chat mode if no mode is specified
   let sessionType: 'chat' | 'run' | 'stream';
   if (runMode) {
@@ -188,7 +188,7 @@ async function main() {
   } else {
     sessionType = 'chat'; // Default mode
   }
-  
+
   // Route based on mode
   try {
     if (sessionType === 'chat') {
@@ -217,7 +217,7 @@ async function main() {
 }
 
 function showHelp() {
-  console.log("Usage: llm-run [options]");
+  console.log("Usage: lm-run [options]");
   console.log("\nMode Options (default: --chat):");
   console.log("  --chat                Interactive chat mode (default)");
   console.log("  --run                 Run a single prompt and exit");
@@ -238,17 +238,17 @@ function showHelp() {
   console.log("  --list-providers      List all available AI providers");
   console.log("  -h, --help            Show this help message");
   console.log("\nExamples:");
-  console.log("  llm-run                        # Interactive chat (default)");
-  console.log("  llm-run --chat                 # Interactive chat (explicit)");
-  console.log("  llm-run --run -p \"What is 2+2?\" # Run single prompt");
-  console.log("  llm-run --run \"List files\" --yolo # Run with all tools enabled");
-  console.log("  llm-run --stream               # Stream mode for JSON I/O");
+  console.log("  lm-run                        # Interactive chat (default)");
+  console.log("  lm-run --chat                 # Interactive chat (explicit)");
+  console.log("  lm-run --run -p \"What is 2+2?\" # Run single prompt");
+  console.log("  lm-run --run \"List files\" --yolo # Run with all tools enabled");
+  console.log("  lm-run --stream               # Stream mode for JSON I/O");
   console.log("\nModel Configuration Examples:");
   console.log("  # Single model via JSON (same as --provider/--model):");
-  console.log("  llm-run --model-config '{\"provider\":\"google\",\"model\":\"gemini-2.5-flash\"}'");
+  console.log("  lm-run --model-config '{\"provider\":\"google\",\"model\":\"gemini-2.5-flash\"}'");
   console.log("");
   console.log("  # Different models for different tasks (lite/work/think modes):");
-  console.log("  llm-run --model-config '{\"lite\":{\"provider\":\"google\",\"model\":\"gemini-2.0-flash\"},");
+  console.log("  lm-run --model-config '{\"lite\":{\"provider\":\"google\",\"model\":\"gemini-2.0-flash\"},");
   console.log("                           \"work\":{\"provider\":\"google\",\"model\":\"gemini-2.0-flash-exp\"},");
   console.log("                           \"think\":{\"provider\":\"google\",\"model\":\"gemini-2.0-flash-thinking-exp\"}}'");
 }

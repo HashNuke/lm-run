@@ -1,10 +1,10 @@
 # Debug Commands
 
-llm-run provides special debug commands in chat and run modes to help inspect the session state and configuration.
+lm-run provides special debug commands in chat and run modes to help inspect the session state and configuration.
 
 ## Available Commands
 
-### `/llm-run:tools`
+### `/lm-run:tools`
 
 Lists all available tools for the current session, showing:
 - Total number of tools registered
@@ -14,7 +14,7 @@ Lists all available tools for the current session, showing:
 
 **Usage:**
 ```
-> /llm-run:tools
+> /lm-run:tools
 
 === Available Tools ===
 Total tools: 10 (5 allowed)
@@ -41,13 +41,13 @@ MCP Tools:
 
 ## Command Format
 
-All llm-run debug commands follow the format: `/llm-run:<command>`
+All lm-run debug commands follow the format: `/lm-run:<command>`
 
 This format ensures they don't conflict with other slash commands or user input.
 
 ## Future Commands
 
 Planned debug commands for future releases:
-- `/llm-run:mcp` - Show MCP server connection status
-- `/llm-run:config` - Display current session configuration
-- `/llm-run:stats` - Show session statistics (tokens used, tool calls, etc.)
+- `/lm-run:mcp` - Show MCP server connection status
+- `/lm-run:config` - Display current session configuration
+- `/lm-run:stats` - Show session statistics (tokens used, tool calls, etc.)

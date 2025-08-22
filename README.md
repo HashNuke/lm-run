@@ -1,4 +1,4 @@
-# llm-run
+# lm-run
 
 To install dependencies:
 

@@ -1,5 +1,5 @@
 /**
- * Web fetch tool implementation for llm-run
+ * Web fetch tool implementation for lm-run
  * Based on Gemini CLI web_fetch tool
  */
 
@@ -48,7 +48,7 @@ class WebFetchToolInvocation extends BaseToolInvocation<WebFetchToolParams, Tool
         const response = await fetch(url, {
           signal: combinedSignal,
           headers: {
-            'User-Agent': 'llm-run/1.0 (AI Assistant)',
+            'User-Agent': 'lm-run/1.0 (AI Assistant) https://github.com/HashNuke/lm-run',
             'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,text/plain;q=0.8,*/*;q=0.5',
             'Accept-Language': 'en-US,en;q=0.5',
             'Accept-Encoding': 'gzip, deflate',
@@ -72,8 +72,8 @@ class WebFetchToolInvocation extends BaseToolInvocation<WebFetchToolParams, Tool
 
         // Check content type
         const contentType = response.headers.get('content-type') || '';
-        
-        if (!contentType.includes('text/') && !contentType.includes('application/json') && 
+
+        if (!contentType.includes('text/') && !contentType.includes('application/json') &&
             !contentType.includes('application/xml') && !contentType.includes('application/xhtml')) {
           return {
             llmContent: `URL returned non-text content type: ${contentType}. Cannot process binary or non-text content.`,
@@ -86,10 +86,10 @@ class WebFetchToolInvocation extends BaseToolInvocation<WebFetchToolParams, Tool
         }
 
         const content = await response.text();
-        
+
         // Basic content processing
         let processedContent = content;
-        
+
         if (contentType.includes('text/html') || contentType.includes('application/xhtml')) {
           // Basic HTML to text conversion
           processedContent = this.htmlToText(content);
@@ -98,7 +98,7 @@ class WebFetchToolInvocation extends BaseToolInvocation<WebFetchToolParams, Tool
         // Truncate if too large
         const maxLength = 50000; // 50KB limit
         const isTruncated = processedContent.length > maxLength;
-        
+
         if (isTruncated) {
           processedContent = processedContent.substring(0, maxLength) + '\n\n[Content truncated due to size limit]';
         }
@@ -106,7 +106,7 @@ class WebFetchToolInvocation extends BaseToolInvocation<WebFetchToolParams, Tool
         const domain = this.extractDomain(url);
         const title = this.extractTitle(content);
         const wordCount = processedContent.split(/\s+/).length;
-        
+
         const summary = `Fetched ${wordCount} words from ${domain}`;
 
         let llmContent = `Web content fetched from: ${url}\n`;
@@ -134,7 +134,7 @@ class WebFetchToolInvocation extends BaseToolInvocation<WebFetchToolParams, Tool
     } catch (error) {
       let errorType: ToolErrorType;
       let llmContent: string;
-      
+
       if (error instanceof Error) {
         if (error.name === 'AbortError') {
           if (signal.aborted) {
@@ -255,7 +255,7 @@ export class WebFetchTool extends BaseTool<WebFetchToolParams, ToolResult> {
 
     // Basic URL validation
     const url = params.url.trim();
-    
+
     // Check for valid URL format
     try {
       new URL(url.startsWith('http') ? url : `https://${url}`);
@@ -265,8 +265,8 @@ export class WebFetchTool extends BaseTool<WebFetchToolParams, ToolResult> {
 
     // Security checks
     const normalizedUrl = url.toLowerCase();
-    if (normalizedUrl.includes('localhost') || 
-        normalizedUrl.includes('127.0.0.1') || 
+    if (normalizedUrl.includes('localhost') ||
+        normalizedUrl.includes('127.0.0.1') ||
         normalizedUrl.includes('0.0.0.0') ||
         normalizedUrl.match(/192\.168\.\d+\.\d+/) ||
         normalizedUrl.match(/10\.\d+\.\d+\.\d+/) ||

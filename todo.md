@@ -1,4 +1,4 @@
-# llm-run Features & Implementation Status
+# lm-run Features & Implementation Status
 
 ## Implemented ✅
 - [x] Basic bun/TypeScript project setup
@@ -42,7 +42,7 @@
 ## To Implement 🚧
 
 ### Core Agent Functionality
-- [x] Stream mode implementation (llm-run stream)
+- [x] Stream mode implementation (lm-run stream)
 - [x] Stdin/stdout JSON stream processing
 - [ ] AI SDK integration (from ai-sdk.dev)
 - [ ] LLM provider configuration and initialization

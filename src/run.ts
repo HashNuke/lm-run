@@ -12,6 +12,7 @@ import {
 } from "./transcript";
 import { handleSlashCommand } from "./slash-commands";
 import { displayChatIntro } from "./utils";
+import { getModelForMode } from "./model-utils";
 
 /**
  * Run a session with the appropriate handlers based on session type
@@ -38,9 +39,10 @@ export async function runSession(config: SessionConfig): Promise<void> {
         content: config.initialPrompt
       });
 
+      const workModel = getModelForMode(config.models, 'work');
       const inputPayload = {
-        model: config.model,
-        provider: config.provider,
+        model: workModel.model,
+        provider: workModel.provider,
         messages: messages
       };
       
@@ -69,7 +71,8 @@ export async function runSession(config: SessionConfig): Promise<void> {
 
     // For chat and stream modes, use the loop
     if (config.sessionType === 'chat') {
-      logger.info('Starting interactive chat', { provider: config.provider, model: config.model });
+      const workModel = getModelForMode(config.models, 'work');
+      logger.info('Starting interactive chat', { provider: workModel.provider, model: workModel.model });
       displayChatIntro(config, outputHandler);
     }
 
@@ -111,9 +114,10 @@ export async function runSession(config: SessionConfig): Promise<void> {
       });
 
       try {
+        const workModel = getModelForMode(config.models, 'work');
         const inputPayload = {
-          model: config.model,
-          provider: config.provider,
+          model: workModel.model,
+          provider: workModel.provider,
           messages: messages
         };
         

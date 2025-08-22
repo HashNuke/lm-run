@@ -3,6 +3,8 @@ import { toolRegistry } from "./tools/index.js";
 import type { SessionConfig } from "./types";
 import { createOnStepFinishHandler } from "./step-handlers";
 import { logger } from "./logger";
+import { checkNextSpeaker } from "./next-speaker";
+import { getModelForMode } from "./model-utils";
 
 export async function executeTurn(model: any, messages: ModelMessage[], config: SessionConfig, outputHandler: any): Promise<ModelMessage[]> {
   const hasAllowedTools = toolRegistry.isYoloMode() || toolRegistry.getStats().allowed > 0;
@@ -17,11 +19,12 @@ export async function executeTurn(model: any, messages: ModelMessage[], config: 
     generateConfig.tools = toolRegistry.getAISDKToolSchemas();
   }
   
+  const workModel = getModelForMode(config.models, 'work');
   logger.info('Starting turn execution', { 
     hasTools: hasAllowedTools, 
     messageCount: messages.length,
-    provider: config.provider,
-    model: config.model 
+    provider: workModel.provider,
+    model: workModel.model 
   });
   
   if (config.sessionType !== 'stream') {
@@ -48,8 +51,8 @@ export async function executeTurn(model: any, messages: ModelMessage[], config: 
     logger.error('Error during generation', {
       error: error.message,
       stack: error.stack,
-      provider: config.provider,
-      model: config.model
+      provider: workModel.provider,
+      model: workModel.model
     });
     throw error;
   }
@@ -109,6 +112,9 @@ export async function executeTurn(model: any, messages: ModelMessage[], config: 
   // Let's continue the conversation to get the final response
   let finalText = result.text;
   
+  // Initialize responseMessages array early since we may need it for continuation
+  const responseMessages: ModelMessage[] = [];
+  
   // Also check for text in the steps if main text is empty
   if (!finalText && result.steps && Array.isArray(result.steps) && result.steps.length > 0) {
     for (const step of result.steps) {
@@ -121,50 +127,82 @@ export async function executeTurn(model: any, messages: ModelMessage[], config: 
   }
   
   if (!finalText && result.finishReason === 'tool-calls' && result.steps && Array.isArray(result.steps) && result.steps.length > 0) {
-    logger.info('Model stopped after tool calls, continuing conversation');
+    logger.info('Model stopped after tool calls, checking if it should continue');
     
-    if (config.sessionType !== 'stream') {
-      outputHandler.publishOutput("🔄 Model stopped after tool calls, continuing conversation...");
-    }
+    // Build the current conversation state including the tool results
+    const conversationState: ModelMessage[] = [...messages];
     
-    // Extract the tool output to use in our prompt
-    let toolOutput = '';
-    const lastStep = result.steps[result.steps.length - 1];
-    if (lastStep.content) {
-      const toolResults = lastStep.content.filter(c => c.type === 'tool-result');
-      if (toolResults.length > 0) {
-        toolOutput = typeof toolResults[0].output === 'string' 
-          ? toolResults[0].output 
-          : JSON.stringify(toolResults[0].output);
+    // Add any tool calls and results from the current turn
+    if (result.steps && Array.isArray(result.steps) && result.steps.length > 0) {
+      for (const step of result.steps) {
+        if (step.content) {
+          const toolCalls = step.content.filter(c => c.type === 'tool-call');
+          const toolResults = step.content.filter(c => c.type === 'tool-result');
+          
+          if (toolCalls.length > 0) {
+            conversationState.push({
+              role: 'assistant',
+              content: toolCalls.map(tc => ({
+                type: 'tool-call',
+                toolCallId: tc.toolCallId,
+                toolName: tc.toolName,
+                args: tc.input
+              }))
+            });
+          }
+          
+          if (toolResults.length > 0) {
+            for (const toolResult of toolResults) {
+              conversationState.push({
+                role: 'tool',
+                content: [{ type: 'tool-result', toolCallId: toolResult.toolCallId, result: toolResult.output }]
+              });
+            }
+          }
+        }
       }
     }
     
-    // Create a simple follow-up conversation with the tool results as context
-    const followUpMessages: ModelMessage[] = [
-      ...messages,
-      {
-        role: 'assistant',
-        content: `I ran the list_directory tool and got this result:\n\n${toolOutput}\n\nLet me analyze this and answer your question.`
-      },
-      {
-        role: 'user',
-        content: "Based on the directory listing you just obtained, please answer my original question."
+    // Check who should speak next
+    const nextSpeaker = await checkNextSpeaker(conversationState, config);
+    
+    if (nextSpeaker?.next_speaker === 'model') {
+      logger.info('Model should continue speaking', { reasoning: nextSpeaker.reasoning });
+      
+      if (config.sessionType !== 'stream') {
+        outputHandler.publishOutput(`🔄 ${nextSpeaker.reasoning}`);
+        outputHandler.publishOutput("Continuing conversation...");
       }
-    ];
-    
-    // Make a follow-up call without tools to get the final response
-    const followUpResult = await generateText({
-      model,
-      messages: followUpMessages,
-      maxToolRoundtrips: 0 // No more tools, just final response
-    });
-    
-    finalText = followUpResult.text;
-    logger.info('Continued conversation after tool call', { finalTextLength: finalText?.length || 0 });
-    
-    if (config.sessionType !== 'stream') {
-      outputHandler.publishOutput(`🔄 Continued conversation after tool call`);
-      outputHandler.publishOutput(`📝 Final response: ${finalText}`);
+      
+      // Add a simple continuation prompt
+      const continueMessages: ModelMessage[] = [
+        ...conversationState,
+        { role: 'user', content: 'Please continue.' }
+      ];
+      
+      // Make a recursive call to executeTurn to continue the conversation
+      const continuationMessages = await executeTurn(
+        model,
+        continueMessages,
+        config,
+        outputHandler
+      );
+      
+      // Merge the continuation messages with our response
+      responseMessages.push(...continuationMessages);
+      
+      // Extract the final text from continuation
+      const lastAssistantMsg = continuationMessages
+        .filter(msg => msg.role === 'assistant')
+        .pop();
+      
+      if (lastAssistantMsg && typeof lastAssistantMsg.content === 'string') {
+        finalText = lastAssistantMsg.content;
+      }
+    } else {
+      logger.info('User should speak next', { 
+        reasoning: nextSpeaker?.reasoning || 'No next speaker check performed'
+      });
     }
   }
   
@@ -174,8 +212,8 @@ export async function executeTurn(model: any, messages: ModelMessage[], config: 
     : 0;
     
   const outputInfo = {
-    model: config.model,
-    provider: config.provider,
+    model: workModel.model,
+    provider: workModel.provider,
     message: finalText,
     finishReason: result.finishReason,
     usage: result.usage,
@@ -190,7 +228,7 @@ export async function executeTurn(model: any, messages: ModelMessage[], config: 
   }
   
   // Convert result to ModelMessage format for conversation history
-  const responseMessages: ModelMessage[] = [];
+  // (responseMessages was already declared earlier)
   
   // Add assistant message with tool calls and final response from step content
   if (result.steps && Array.isArray(result.steps) && result.steps.length > 0) {

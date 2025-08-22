@@ -4,6 +4,7 @@ import { globalConfigDir } from './config';
 import type { SessionConfig } from './types';
 import { v7 as uuidv7 } from 'uuid';
 import type { ProviderConfig } from './types';
+import type { StepResult } from 'ai';
 
 export interface TranscriptEntry {
   id: string;
@@ -13,17 +14,6 @@ export interface TranscriptEntry {
 }
 
 
-export interface StepData {
-  stepType: string;
-  finishReason?: string;
-  usage?: any;
-  text?: string;
-  reasoning?: string;
-  sources?: any[];
-  files?: any[];
-  toolCalls?: any[];
-  toolResults?: any[];
-}
 
 export class TranscriptManager {
   private sessionId: string | null = null;
@@ -64,7 +54,7 @@ export class TranscriptManager {
   /**
    * Record a step completion using onStepFinish data
    */
-  async recordStep(stepData: StepData): Promise<void> {
+  async recordStep(stepData: StepResult<any>): Promise<void> {
     if (!this.sessionId || !this.transcriptPath) {
       throw new Error('Session not initialized. Call initializeSession first.');
     }
@@ -191,7 +181,10 @@ const sessionStates = new Map<string, TranscriptSessionState>();
 
 function getSessionKey(config: SessionConfig): string {
   // Create a unique key based on session characteristics
-  return `${config.sessionType}-${config.provider}-${config.model}-${Date.now()}`;
+  // For backwards compatibility, use the legacy provider/model if available
+  const provider = config.provider || 'unknown';
+  const model = config.model || 'unknown';
+  return `${config.sessionType}-${provider}-${model}-${Date.now()}`;
 }
 
 async function getOrCreateSessionState(config: SessionConfig): Promise<TranscriptSessionState> {
@@ -239,7 +232,7 @@ export async function initializeTranscriptSession(config: SessionConfig): Promis
 /**
  * Record a step completion
  */
-export async function recordTranscriptStep(config: SessionConfig, stepData: StepData): Promise<void> {
+export async function recordTranscriptStep(config: SessionConfig, stepData: StepResult<any>): Promise<void> {
   const session = await getOrCreateSessionState(config);
   await writeTranscriptEntry(session.transcriptPath, {
     id: session.sessionId,

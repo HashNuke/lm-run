@@ -31,6 +31,10 @@
 - [x] SessionFactory for handler creation based on session type
 - [x] Integration of handlers with chat/run/stream modes
 - [x] Unit tests for all handlers
+- [x] Multi-model configuration support (lite/work/think modes)
+- [x] Mode-specific model selection (--lite-model, --work-model, --think-model)
+- [x] Mode-specific provider selection (--lite-provider, --work-provider, --think-provider)
+- [x] checkNextSpeaker implementation for intelligent conversation continuation
 
 ## To Implement 🚧
 

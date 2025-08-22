@@ -15,12 +15,33 @@ export interface ProviderConfig {
   model: string;
 }
 
+// Model configuration for a single model
+export interface ModelConfig {
+  provider: string;
+  model: string;
+}
+
+// Model mode types
+export type ModelMode = 'lite' | 'work' | 'think';
+
+// Models configuration - either a single model or different models for each mode
+export type ModelsConfig = 
+  | ModelConfig  // Single model for all operations
+  | {
+      lite: ModelConfig;
+      work: ModelConfig;
+      think: ModelConfig;
+    };
+
 // Unified session configuration for both runtime and transcript storage
 export interface SessionConfig {
   // Session mode
   sessionType: 'run' | 'stream' | 'chat';
   
-  // Provider selection (which provider/model to use)
+  // Model configuration - either single or multi-mode
+  models: ModelsConfig;
+  
+  // Legacy fields for backwards compatibility (will be removed)
   provider: string;
   model: string;
   

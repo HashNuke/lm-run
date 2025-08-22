@@ -4,6 +4,7 @@ import { initializeTools, toolRegistry, setToolPermissions } from "./tools/index
 import type { SessionConfig } from "./types";
 import { logger } from "./logger";
 import { MCPClientManager } from "./mcp/client-manager.js";
+import { getModelForMode, describeModelsConfig } from "./model-utils";
 
 export async function setup(config: SessionConfig, outputHandler: any) {
   // Initialize built-in tools
@@ -124,16 +125,17 @@ export async function setup(config: SessionConfig, outputHandler: any) {
   
   // Print provider and model information
   if (config.sessionType !== 'stream') {
-    outputHandler.publishOutput(`Provider: ${config.provider}`);
-    outputHandler.publishOutput(`Model: ${config.model}\n`);
+    const modelsDescription = describeModelsConfig(config.models);
+    outputHandler.publishOutput(`Models: ${modelsDescription}\n`);
   }
-  logger.info('Using configuration', { provider: config.provider, model: config.model });
+  logger.info('Using configuration', { models: describeModelsConfig(config.models) });
   
-  // Create the provider
+  // Create the provider for the work model (main model for turn execution)
   let model;
   try {
-    model = await ProviderFactory.createProvider(config);
-    logger.info('Provider initialized successfully', { provider: config.provider, model: config.model });
+    const workModel = getModelForMode(config.models, 'work');
+    model = await ProviderFactory.createProvider(workModel);
+    logger.info('Provider initialized successfully', { provider: workModel.provider, model: workModel.model });
   } catch (error: any) {
     logger.error('Failed to initialize provider', { error: error.message });
     throw error; // Let the caller handle the error appropriately

@@ -17,16 +17,16 @@ export class UserInputHandler implements InputHandler {
 
   async readInput(): Promise<string | null> {
     try {
-      const input = await this.rl.question("🔥 ");
-      
+      const input = await this.rl.question(">> ");
+
       if (input.toLowerCase() === "exit" || input === "/exit") {
         return null;
       }
-      
+
       if (!input.trim()) {
         return this.readInput(); // Skip empty inputs and ask again
       }
-      
+
       return input.trim();
     } catch (error) {
       // Handle Ctrl+C
@@ -57,10 +57,10 @@ export class StreamInputHandler implements InputHandler {
     return new Promise((resolve) => {
       const onData = (chunk: string) => {
         this.buffer += chunk;
-        
+
         // Try to parse complete JSON objects from buffer
         const lines = this.buffer.split('\n');
-        
+
         for (let i = 0; i < lines.length - 1; i++) {
           const line = lines[i]?.trim();
           if (line) {
@@ -68,11 +68,11 @@ export class StreamInputHandler implements InputHandler {
               const parsed = JSON.parse(line);
               // Remove processed line from buffer
               this.buffer = lines.slice(i + 1).join('\n');
-              
+
               // Clean up listeners
               process.stdin.removeListener('data', onData);
               process.stdin.removeListener('end', onEnd);
-              
+
               // Return the prompt from JSON
               resolve(parsed.prompt || parsed.message || parsed.content || null);
               return;

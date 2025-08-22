@@ -2,7 +2,6 @@ import { describe, test, expect } from "bun:test";
 import {
   createModelsConfig,
   getModelForMode,
-  isMultiModeConfig,
   describeModelsConfig,
   formatModelString,
   parseModelString
@@ -10,14 +9,14 @@ import {
 
 describe("model-utils", () => {
   describe("createModelsConfig", () => {
-    test("should create single model config", () => {
+    test("should create multi-mode config with same model", () => {
       const config = createModelsConfig("google", "gemini-2.5-flash");
 
       expect(config).toEqual({
-        provider: "google",
-        model: "gemini-2.5-flash"
+        lite: { provider: "google", model: "gemini-2.5-flash" },
+        work: { provider: "google", model: "gemini-2.5-flash" },
+        think: { provider: "google", model: "gemini-2.5-flash" }
       });
-      expect(isMultiModeConfig(config)).toBe(false);
     });
   });
 
@@ -91,9 +90,9 @@ describe("model-utils", () => {
       const description = describeModelsConfig(config);
 
       expect(description).toBe(
-        "Multi-mode: lite=groq/openai/gpt-oss-20b, " +
-        "work=google/gemini-2.5-flash, " +
-        "think=google/gemini-2.0-flash-thinking-exp"
+        "Models: groq/openai/gpt-oss-20b, " +
+        "google/gemini-2.5-flash, " +
+        "google/gemini-2.0-flash-thinking-exp"
       );
     });
   });

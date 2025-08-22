@@ -2,10 +2,12 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { globalConfigDir } from './config';
 import type { SessionConfig } from './types';
+import { describeModelsConfig } from './model-utils';
 import { v7 as uuidv7 } from 'uuid';
 import type { ProviderConfig } from './types';
 import type { StepResult } from 'ai';
 import Handlebars from 'handlebars';
+import templateUrl from './templates/transcript.html.hbs';
 
 export interface TranscriptEntry {
   id: string;
@@ -26,10 +28,8 @@ const sessionStates = new Map<string, TranscriptSessionState>();
 
 function getSessionKey(config: SessionConfig): string {
   // Create a unique key based on session characteristics
-  // For backwards compatibility, use the legacy provider/model if available
-  const provider = config.provider || 'unknown';
-  const model = config.model || 'unknown';
-  return `${config.sessionType}-${provider}-${model}-${Date.now()}`;
+  const modelsDescription = describeModelsConfig(config.models);
+  return `${config.sessionType}-${modelsDescription}`;
 }
 
 async function getOrCreateSessionState(config: SessionConfig): Promise<TranscriptSessionState> {
@@ -72,10 +72,10 @@ async function getOrCreateSessionState(config: SessionConfig): Promise<Transcrip
  */
 export async function initializeTranscript(config: SessionConfig): Promise<{ jsonlPath: string; htmlPath: string }> {
   const session = await getOrCreateSessionState(config);
-  
+
   // Generate initial HTML transcript for chat sessions
   await generateHtmlTranscript(config);
-  
+
   return {
     jsonlPath: session.transcriptPath,
     htmlPath: session.htmlPath
@@ -93,7 +93,7 @@ export async function recordTranscriptStep(config: SessionConfig, stepData: Step
     type: 'step',
     data: stepData
   });
-  
+
   // Update HTML transcript for chat sessions
   await generateHtmlTranscript(config);
 }
@@ -109,7 +109,7 @@ export async function recordTranscriptInput(config: SessionConfig, input: string
     type: 'input',
     data: { content: input }
   });
-  
+
   // Update HTML transcript for chat sessions
   await generateHtmlTranscript(config);
 }
@@ -125,7 +125,7 @@ export async function recordTranscriptOutput(config: SessionConfig, output: any)
     type: 'output',
     data: { content: output }
   });
-  
+
   // Update HTML transcript for chat sessions
   await generateHtmlTranscript(config);
 }
@@ -145,7 +145,7 @@ export async function recordTranscriptError(config: SessionConfig, error: string
     type: 'error',
     data: errorData
   });
-  
+
   // Update HTML transcript for chat sessions
   await generateHtmlTranscript(config);
 }
@@ -176,6 +176,7 @@ async function readTranscriptEntries(transcriptPath: string): Promise<Transcript
   }
 }
 
+
 /**
  * Generate HTML transcript from JSONL entries
  */
@@ -188,57 +189,48 @@ async function generateHtmlTranscript(config: SessionConfig): Promise<void> {
 
     const session = await getOrCreateSessionState(config);
     const entries = await readTranscriptEntries(session.transcriptPath);
-    
+
     // Always generate HTML even with just session-start entry
     if (entries.length === 0) {
       return;
     }
 
-    // Read template file with multiple fallback paths
-    const possiblePaths = [
-      path.join(__dirname, "templates", "transcript.html.hbs"),         // Binary with templates copied
-      path.join(__dirname, "src", "templates", "transcript.html.hbs"),  // Development
-      path.join(process.cwd(), "src", "templates", "transcript.html.hbs"), // Current working directory
-    ];
-    
-    let templateContent: string | null = null;
-    for (const templatePath of possiblePaths) {
-      try {
-        templateContent = await fs.promises.readFile(templatePath, 'utf8');
-        break;
-      } catch {
-        // Continue to next path
-      }
+    // Read template content - try bundled file first, fallback to source file
+    let templateContent: string;
+    try {
+      // Try bundled template first (for built binary)
+      const templatePath = path.resolve(path.dirname(new URL(import.meta.url).pathname), templateUrl);
+      templateContent = await fs.promises.readFile(templatePath, 'utf8');;
+    } catch (bundledError) {
+      // Fallback to source template (for development)
+      const sourceTemplatePath = path.join(process.cwd(), 'src', 'templates', 'transcript.html.hbs');
+      console.log(`Bundled failed (${bundledError.message}), trying source template: ${sourceTemplatePath}`);
+      templateContent = await fs.promises.readFile(sourceTemplatePath, 'utf8');
+      console.log('Using source template');
     }
-    
-    if (!templateContent) {
-      throw new Error("HTML template not found in any expected location");
-    }
-    
+
     // Register Handlebars helpers
     Handlebars.registerHelper('eq', function(a, b) {
       return a === b;
     });
-    
+
     Handlebars.registerHelper('jsonStringify', function(obj, indent) {
       return JSON.stringify(obj, null, indent);
     });
-    
+
     // Compile template
     const template = Handlebars.compile(templateContent);
-    
+
     // Generate HTML
     const html = template({
       sessionId: session.sessionId,
       generatedAt: new Date().toISOString(),
       entries: entries
     });
-    
-    // Write HTML file
+
     await fs.promises.writeFile(session.htmlPath, html, 'utf8');
   } catch (error) {
     console.error(`Failed to generate HTML transcript: ${error}`);
     // Continue execution - don't let HTML generation failure break the session
   }
 }
-

@@ -39,9 +39,6 @@ async function runOnce(config: SessionConfig): Promise<void> {
 
     logger.info("Executing run command", inputPayload);
 
-    outputHandler.publishOutput(
-      "\nINPUT: " + JSON.stringify(inputPayload, null, 2)
-    );
     outputHandler.publishOutput("");
 
     const responseMessages = await executeTurn(

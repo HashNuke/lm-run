@@ -27,7 +27,7 @@ async function startChat(config: SessionConfig): Promise<void> {
     outputHandler.publishOutput(`Transcript (JSONL): ${transcriptPaths.jsonlPath}`);
     outputHandler.publishOutput('');
 
-    const messages = createInitMessages(config)
+    const messages = createInitMessages(config);
 
     const workModel = getModelForMode(config.models, 'work');
     logger.info("Starting interactive chat", {
@@ -69,9 +69,6 @@ async function startChat(config: SessionConfig): Promise<void> {
 
         logger.info("Processing user input", { inputLength: input.length });
 
-        outputHandler.publishOutput(
-          "\nINPUT: " + JSON.stringify(inputPayload, null, 2)
-        );
         outputHandler.publishOutput("");
 
         const responseMessages = await executeTurn(

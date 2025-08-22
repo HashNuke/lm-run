@@ -21,7 +21,6 @@ async function startStream(config: SessionConfig): Promise<void> {
   try {
     const model = await setup(config, outputHandler);
     await initializeTranscript(config);
-
     const messages = createInitMessages(config);
 
     while (true) {

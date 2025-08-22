@@ -4,6 +4,7 @@
  */
 
 import { z } from 'zod';
+import type { LanguageModelV2ToolResultOutput } from '@ai-sdk/provider';
 
 export interface ToolResult {
   /**
@@ -14,7 +15,7 @@ export interface ToolResult {
   /**
    * Content meant to be included in LLM history.
    */
-  llmContent: string;
+  llmContent: LanguageModelV2ToolResultOutput;
 
   /**
    * User-friendly display content (markdown supported).
@@ -174,7 +175,7 @@ export abstract class BaseTool<TParams extends object, TResult extends ToolResul
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : String(error);
       return {
-        llmContent: `Error: Tool call execution failed. Reason: ${errorMessage}`,
+        llmContent: { type: 'error-text', value: `Error: Tool call execution failed. Reason: ${errorMessage}` },
         returnDisplay: errorMessage,
         error: {
           message: errorMessage,

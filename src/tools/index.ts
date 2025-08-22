@@ -12,11 +12,12 @@ export { WriteFileTool } from './write-file.js';
 export { ReplaceTool } from './replace.js';
 export { ListDirectoryTool } from './list-directory.js';
 export { RunShellCommandTool } from './run-shell-command.js';
-export { SearchFileContentTool } from './search-file-content.js';
+export { SearchFileContentTool } from './grep.js';
 export { GlobTool } from './glob.js';
 export { WebFetchTool } from './web-fetch.js';
 export { GoogleWebSearchTool } from './google-web-search.js';
 export { ReadManyFilesTool } from './read-many-files.js';
+export { TodoWriteTool } from './todo-write.js';
 
 // Tool registration
 import { toolRegistry } from './registry.js';
@@ -25,11 +26,12 @@ import { WriteFileTool } from './write-file.js';
 import { ReplaceTool } from './replace.js';
 import { ListDirectoryTool } from './list-directory.js';
 import { RunShellCommandTool } from './run-shell-command.js';
-import { SearchFileContentTool } from './search-file-content.js';
+import { SearchFileContentTool } from './grep.js';
 import { GlobTool } from './glob.js';
 import { WebFetchTool } from './web-fetch.js';
 import { GoogleWebSearchTool } from './google-web-search.js';
 import { ReadManyFilesTool } from './read-many-files.js';
+import { TodoWriteTool } from './todo-write.js';
 
 /**
  * Initialize and register all available tools
@@ -49,6 +51,7 @@ export function initializeTools(): void {
   toolRegistry.register(new WebFetchTool());
   toolRegistry.register(new GoogleWebSearchTool());
   toolRegistry.register(new ReadManyFilesTool());
+  toolRegistry.register(new TodoWriteTool());
 }
 
 /**

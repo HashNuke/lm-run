@@ -5,8 +5,8 @@
   "private": true,
   "scripts": {
     "build": "bun build index.ts --outfile dist/llm-run --target bun",
-    "chat": "bun run index.ts --chat --yolo --system-prompt \"You are an interactive CLI tool that helps users with software engineering tasks. Use the tools available to you to assist the user\"",
-    "run": "bun run index.ts --run --yolo --system-prompt \"You are a helpful AI assistant\"",
+    "chat": "bun run index.ts --chat --yolo --mcp-config sample-mcp.json --system-prompt \"You are an interactive CLI tool that helps users with software engineering tasks. Use the tools available to you to assist the user\"",
+    "run": "bun run index.ts --run --yolo --mcp-config sample-mcp.json --system-prompt \"You are a helpful AI assistant\"",
     "stream": "bun run index.ts --stream",
     "chat:google": "bun run chat --provider google --model gemini-2.5-flash",
     "chat:groq": "bun run chat --provider groq --model openai/gpt-oss-20b",

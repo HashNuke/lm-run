@@ -33,7 +33,7 @@ export interface SessionConfig {
   denyedTools?: string[];
   
   // MCP configuration
-  mcpConfig?: string; // JSON string of MCP server config
+  mcpConfig?: string; // JSON string or path to MCP server config
   
   // Prompts
   initialPrompt?: string; // The 'p' field from architecture.md

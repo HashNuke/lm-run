@@ -5,9 +5,15 @@
 import { tool } from 'ai';
 import { z } from 'zod';
 import { AnyTool, ToolKind } from './types.js';
+import type { MCPToolInfo, ToolValidationResult } from '../mcp/types.js';
+import { isMCPTool, parseMCPToolName } from '../mcp/types.js';
+import { MCPClientManager } from '../mcp/client-manager.js';
+import { createMCPToolWrappers } from '../mcp/tool-wrapper.js';
+import { logger } from '../logger.js';
 
 export class ToolRegistry {
   private tools = new Map<string, AnyTool>();
+  private mcpTools = new Map<string, AnyTool>();
   private allowedTools = new Set<string>();
   private deniedTools = new Set<string>();
   private yoloMode = false;
@@ -23,14 +29,14 @@ export class ToolRegistry {
    * Get a tool by name
    */
   getTool(name: string): AnyTool | undefined {
-    return this.tools.get(name);
+    return this.tools.get(name) || this.mcpTools.get(name);
   }
 
   /**
    * Get all registered tools
    */
   getAllTools(): AnyTool[] {
-    return Array.from(this.tools.values());
+    return [...Array.from(this.tools.values()), ...Array.from(this.mcpTools.values())];
   }
 
   /**
@@ -259,6 +265,128 @@ export class ToolRegistry {
   }
 
   /**
+   * Register MCP tools from discovered servers
+   */
+  async registerMCPTools(serverName: string, tools: Map<string, MCPToolInfo>): Promise<void> {
+    // Clear existing tools from this server
+    this.unregisterMCPTools(serverName);
+    
+    // Create wrappers and register
+    const wrappers = createMCPToolWrappers(tools);
+    for (const wrapper of wrappers) {
+      this.mcpTools.set(wrapper.name, wrapper);
+      logger.debug(`Registered MCP tool: ${wrapper.name}`);
+    }
+  }
+
+  /**
+   * Unregister MCP tools from a specific server
+   */
+  unregisterMCPTools(serverName: string): void {
+    const toRemove: string[] = [];
+    
+    for (const [name, tool] of this.mcpTools) {
+      if (name.startsWith(`mcp__${serverName}__`)) {
+        toRemove.push(name);
+      }
+    }
+    
+    for (const name of toRemove) {
+      this.mcpTools.delete(name);
+      logger.debug(`Unregistered MCP tool: ${name}`);
+    }
+  }
+
+  /**
+   * Get all MCP tools
+   */
+  getMCPTools(): Map<string, AnyTool> {
+    return new Map(this.mcpTools);
+  }
+
+  /**
+   * Check if a tool is available (exists in registry)
+   */
+  isToolAvailable(toolName: string): boolean {
+    return this.tools.has(toolName) || this.mcpTools.has(toolName);
+  }
+
+  /**
+   * Validate a list of allowed tools
+   */
+  async validateAllowedTools(tools: string[]): Promise<ToolValidationResult> {
+    const result: ToolValidationResult = {
+      valid: [],
+      invalid: [],
+      warnings: [],
+      errors: [],
+    };
+
+    const mcpManager = MCPClientManager.getInstance();
+    const mcpToolsToCheck = new Map<string, string[]>(); // serverName -> toolNames
+
+    for (const toolName of tools) {
+      if (isMCPTool(toolName)) {
+        // Parse MCP tool name
+        const parsed = parseMCPToolName(toolName);
+        if (!parsed) {
+          result.invalid.push(toolName);
+          result.errors.push(`Invalid MCP tool name format: ${toolName}`);
+          continue;
+        }
+
+        const { serverName, toolName: mcpToolName } = parsed;
+        
+        // Check if server is configured
+        const client = mcpManager.getClient(serverName);
+        if (!client) {
+          result.invalid.push(toolName);
+          result.errors.push(`MCP server '${serverName}' not configured for tool: ${toolName}`);
+          continue;
+        }
+
+        // Add to list for batch checking
+        if (!mcpToolsToCheck.has(serverName)) {
+          mcpToolsToCheck.set(serverName, []);
+        }
+        mcpToolsToCheck.get(serverName)!.push(mcpToolName);
+        
+        // Temporarily mark as valid, will verify after connection
+        result.valid.push(toolName);
+        result.warnings.push(`Tool ${toolName} requires MCP server '${serverName}' to be connected`);
+      } else {
+        // Built-in tool
+        if (this.tools.has(toolName)) {
+          result.valid.push(toolName);
+        } else {
+          result.invalid.push(toolName);
+          result.errors.push(`Built-in tool '${toolName}' not found`);
+        }
+      }
+    }
+
+    // Verify MCP tools if servers are connected
+    for (const [serverName, toolNames] of mcpToolsToCheck) {
+      const client = mcpManager.getClient(serverName);
+      if (client && client.getStatus() === 'connected') {
+        for (const toolName of toolNames) {
+          if (!client.hasTool(toolName)) {
+            const globalName = `mcp__${serverName}__${toolName}`;
+            const index = result.valid.indexOf(globalName);
+            if (index > -1) {
+              result.valid.splice(index, 1);
+              result.invalid.push(globalName);
+              result.errors.push(`Tool '${toolName}' not found on MCP server '${serverName}'`);
+            }
+          }
+        }
+      }
+    }
+
+    return result;
+  }
+
+  /**
    * Get statistics about registered tools
    */
   getStats(): {
@@ -274,7 +402,7 @@ export class ToolRegistry {
     });
 
     return {
-      total: this.tools.size,
+      total: this.tools.size + this.mcpTools.size,
       byKind,
       allowed: this.allowedTools.size,
       denied: this.deniedTools.size,

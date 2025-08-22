@@ -10,6 +10,8 @@ import {
   recordTranscriptOutput, 
   recordTranscriptError 
 } from "./transcript";
+import { handleSlashCommand } from "./slash-commands";
+import { displayChatIntro } from "./utils";
 
 /**
  * Run a session with the appropriate handlers based on session type
@@ -68,8 +70,7 @@ export async function runSession(config: SessionConfig): Promise<void> {
     // For chat and stream modes, use the loop
     if (config.sessionType === 'chat') {
       logger.info('Starting interactive chat', { provider: config.provider, model: config.model });
-      outputHandler.publishOutput(`Interactive chat mode with ${config.provider}/${config.model}.`);
-      outputHandler.publishOutput("Type 'exit', '/exit', or Ctrl+C to quit.\n");
+      displayChatIntro(config, outputHandler);
     }
 
     while (true) {
@@ -81,6 +82,24 @@ export async function runSession(config: SessionConfig): Promise<void> {
         }
         logger.info('Session ended by user');
         break;
+      }
+
+      // Handle slash commands only for chat mode (not stream)
+      if (config.sessionType === 'chat') {
+        const commandResult = handleSlashCommand(input);
+        
+        if (commandResult.handled) {
+          if (commandResult.response) {
+            outputHandler.publishOutput(commandResult.response);
+          }
+          
+          if (commandResult.shouldExit) {
+            break;
+          }
+          
+          // Don't add to transcript or messages, continue to next input
+          continue;
+        }
       }
 
       // Record user input in transcript

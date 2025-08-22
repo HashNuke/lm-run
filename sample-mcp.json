@@ -1,0 +1,9 @@
+{
+  "servers": {
+    "playwright": {
+      "transport": "stdio",
+      "command": "bunx",
+      "args": ["@playwright/mcp@latest"]
+    }
+  }
+}

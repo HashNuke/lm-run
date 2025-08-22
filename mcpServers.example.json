@@ -1,0 +1,27 @@
+{
+  "servers": {
+    "filesystem": {
+      "transport": "stdio",
+      "command": "npx",
+      "args": ["@modelcontextprotocol/server-filesystem", "/path/to/allowed/directory"],
+      "env": {
+        "FS_API_KEY": "${FS_API_KEY}"
+      },
+      "timeout": 60000
+    },
+    "github": {
+      "transport": "sse",
+      "url": "https://api.github.com/mcp",
+      "headers": {
+        "Authorization": "Bearer ${GITHUB_TOKEN}"
+      },
+      "timeout": 30000
+    },
+    "local": {
+      "transport": "stdio",
+      "command": "node",
+      "args": ["./my-mcp-server.js"],
+      "env": {}
+    }
+  }
+}

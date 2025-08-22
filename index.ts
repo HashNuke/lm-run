@@ -36,6 +36,9 @@ async function main() {
       "system-prompt": {
         type: "string",
       },
+      "mcp-config": {
+        type: "string",
+      },
       chat: {
         type: "boolean",
         default: false,
@@ -64,6 +67,7 @@ async function main() {
   const allowTools = values.allow ? (values.allow as string).split(',').map(s => s.trim()) : undefined;
   const denyTools = values.deny ? (values.deny as string).split(',').map(s => s.trim()) : undefined;
   const systemPrompt = values["system-prompt"] as string | undefined;
+  const mcpConfig = values["mcp-config"] as string | undefined;
   const promptFlag = values.p as string;
   
   // Extract mode options
@@ -95,6 +99,7 @@ async function main() {
     allowedTools: allowTools,
     denyedTools: denyTools,
     systemPrompt,
+    mcpConfig,
     initialPrompt,
   });
 
@@ -157,6 +162,7 @@ function showHelp() {
   console.log("  --allow <tools>       Comma-separated list of allowed tools");
   console.log("  --deny <tools>        Comma-separated list of denied tools");
   console.log("  --system-prompt <prompt> Custom system prompt for the AI");
+  console.log("  --mcp-config <path>   Path to MCP server configuration file");
   console.log("  -h, --help            Show this help message");
   console.log("\nExamples:");
   console.log("  llm-run                        # Interactive chat (default)");

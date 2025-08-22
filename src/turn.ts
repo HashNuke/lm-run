@@ -49,15 +49,45 @@ export async function executeTurn(model: any, messages: ModelMessage[], config: 
     }
   };
 
-  // Use streamText with onStepFinish to capture step data, then collect full result
-  const stream = await streamText(streamConfig);
+  // Use generateText instead of streamText for simpler handling
+  let result;
   
-  // Collect the full result from the stream
-  const result = await stream;
+  try {
+    // For now, use generateText which is simpler and works
+    result = await generateText({
+      ...generateConfig,
+      onStepFinish: streamConfig.onStepFinish
+    });
+    
+  } catch (error: any) {
+    logger.error('Error during generation', {
+      error: error.message,
+      stack: error.stack,
+      provider: config.provider,
+      model: config.model
+    });
+    throw error;
+  }
+  
+  logger.info('Stream result received', {
+    hasText: !!result.text,
+    textLength: result.text?.length || 0,
+    finishReason: result.finishReason,
+    stepsCount: result.steps?.length || 0,
+    usage: result.usage
+  });
   
   // Display tool calls and results from the step content
   if (result.steps && Array.isArray(result.steps) && result.steps.length > 0) {
     for (const step of result.steps) {
+      logger.info('Step content', {
+        stepType: step.stepType,
+        hasContent: !!step.content,
+        contentLength: step.content?.length || 0,
+        text: step.text,
+        finishReason: step.finishReason
+      });
+      
       if (step.content) {
         for (const content of step.content) {
           if (content.type === 'tool-call') {
@@ -93,6 +123,18 @@ export async function executeTurn(model: any, messages: ModelMessage[], config: 
   // If we have tool results but no final text, the model stopped prematurely
   // Let's continue the conversation to get the final response
   let finalText = result.text;
+  
+  // Also check for text in the steps if main text is empty
+  if (!finalText && result.steps && Array.isArray(result.steps) && result.steps.length > 0) {
+    for (const step of result.steps) {
+      if (step.text) {
+        finalText = step.text;
+        logger.info('Found text in step', { text: finalText });
+        break;
+      }
+    }
+  }
+  
   if (!finalText && result.finishReason === 'tool-calls' && result.steps && Array.isArray(result.steps) && result.steps.length > 0) {
     logger.info('Model stopped after tool calls, continuing conversation');
     

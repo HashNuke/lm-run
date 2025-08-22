@@ -51,10 +51,14 @@
 - [ ] Memory management
 
 ### MCP Integration
-- [ ] MCP client implementation
-- [ ] MCP server discovery and connection
-- [ ] Tool registration from MCP servers
-- [ ] Protocol message handling
+- [x] MCP client implementation with stdio, SSE transports
+- [x] MCP server discovery and connection
+- [x] Tool registration from MCP servers
+- [x] Protocol message handling
+- [x] MCP configuration file support (--mcp-config)
+- [x] Tool validation for MCP tools (mcp__<server>__<tool> format)
+- [x] MCP tool wrapper for execution
+- [x] Multi-server support with client manager
 
 ### Built-in Tools ✅
 - [x] File system operations (read_file, write_file, replace)

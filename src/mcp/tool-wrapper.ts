@@ -60,16 +60,14 @@ export class MCPToolWrapper implements AnyTool {
       logger.debug(`MCP tool ${this.name} executed successfully`, { result });
 
       return {
-        success: true,
-        llmContent: result,
+        llmContent: { type: 'text', value: result },
         returnDisplay: result,
       };
     } catch (error: any) {
       logger.error(`Failed to execute MCP tool ${this.name}`, { error: error.message });
       
       return {
-        success: false,
-        llmContent: `Error executing MCP tool: ${error.message}`,
+        llmContent: { type: 'error-text', value: `Error executing MCP tool: ${error.message}` },
         returnDisplay: error.message || 'Unknown error',
         error: {
           message: error.message || 'Unknown error',

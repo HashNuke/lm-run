@@ -14,12 +14,10 @@ describe("checkNextSpeaker", () => {
     mockConfig = {
       sessionType: "chat",
       models: {
-        provider: "google",
-        model: "gemini-2.5-flash"
-      },
-      // Legacy fields for backwards compatibility
-      provider: "google",
-      model: "gemini-2.5-flash"
+        lite: { provider: "google", model: "gemini-2.5-flash" },
+        work: { provider: "google", model: "gemini-2.5-flash" },
+        think: { provider: "google", model: "gemini-2.5-flash" }
+      }
     };
 
     const mockLanguageModel = new MockLanguageModelV2({
@@ -40,8 +38,8 @@ describe("checkNextSpeaker", () => {
       languageModel: () => mockLanguageModel,
     };
 
-    mockProviderRegistry = createModuleMock('../src/provider-registry', {
-      createConfiguredRegistry: () => Promise.resolve(mockRegistry),
+    mockProviderRegistry = createModuleMock('../src/models-by-mode', {
+      getModelsByMode: () => mockRegistry,
     });
   });
 

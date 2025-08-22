@@ -1,31 +1,117 @@
-import { tool } from 'ai';
-import { z } from 'zod';
-import { exec } from 'child_process';
-import { promisify } from 'util';
+import { tool } from "ai";
+import { z } from "zod";
+import { exec } from "child_process";
+import { promisify } from "util";
 
 const execAsync = promisify(exec);
 
 export const Grep = tool({
-  description: 'Searches for a pattern using grep in files',
+  description: "Fast file search and file pattern matching tool",
   inputSchema: z.object({
-    pattern: z.string().describe('The pattern to search for'),
-    path: z.string().optional().describe('Path to search in (defaults to current directory)'),
-    include: z.string().optional().describe('File pattern to include (e.g., "*.ts")'),
-    case_sensitive: z.boolean().optional().describe('Case sensitive search'),
+    pattern: z.string().describe("regex pattern to search"),
+    path: z
+      .string()
+      .optional()
+      .describe("Directory or file to search (defaults to current directory)"),
+    glob: z
+      .string()
+      .optional()
+      .describe('File pattern to filter (e.g., "*.py", "*.{htm,html}")'),
+    output_mode: z
+      .enum(["content", "files_with_matches", "count"])
+      .optional()
+      .default("files_with_matches")
+      .describe(
+        'What to output: "content" (matching lines), "files_with_matches" (file paths), or "count" (match counts)',
+      ),
+    "-B": z
+      .number()
+      .optional()
+      .describe("Lines to show before each match (content mode only)"),
+    "-A": z
+      .number()
+      .optional()
+      .describe("Lines to show after each match (content mode only)"),
+    "-C": z
+      .number()
+      .optional()
+      .describe(
+        "Lines to show before and after each match (content mode only)",
+      ),
+    "-n": z
+      .boolean()
+      .optional()
+      .describe("Show line numbers (content mode only)"),
+    "-i": z.boolean().optional().describe("Case insensitive search"),
+    type: z
+      .string()
+      .optional()
+      .describe("File type filter (js, py, rust, go, java, etc.)"),
+    head_limit: z
+      .number()
+      .optional()
+      .describe("Limit output to first N results"),
+    multiline: z
+      .boolean()
+      .optional()
+      .default(false)
+      .describe("Enable multiline patterns (allows . to match newlines)"),
   }),
-  execute: async ({ pattern, path = '.', include, case_sensitive = false }) => {
+  execute: async ({
+    pattern,
+    path = ".",
+    glob,
+    output_mode = "files_with_matches",
+    "-B": beforeContext,
+    "-A": afterContext,
+    "-C": context,
+    "-n": showLineNumbers,
+    "-i": caseInsensitive,
+    type,
+    head_limit,
+    multiline = false,
+  }) => {
     try {
-      let cmd = 'grep -rn';
+      let cmd = "rg";
 
-      if (!case_sensitive) cmd += 'i';
-      if (include) cmd += ` --include="${include}"`;
+      // Add flags
+      if (caseInsensitive) cmd += " -i";
+      if (showLineNumbers && output_mode === "content") cmd += " -n";
+      if (multiline) cmd += " -U --multiline-dotall";
 
-      cmd += ` "${pattern}" "${path}"`;
+      // Add context flags (only for content mode)
+      if (output_mode === "content") {
+        if (context !== undefined) cmd += ` -C ${context}`;
+        else {
+          if (beforeContext !== undefined) cmd += ` -B ${beforeContext}`;
+          if (afterContext !== undefined) cmd += ` -A ${afterContext}`;
+        }
+      }
+
+      // Add output mode flags
+      if (output_mode === "files_with_matches") {
+        cmd += " -l";
+      } else if (output_mode === "count") {
+        cmd += " -c";
+      }
+
+      // Add file type filter
+      if (type) cmd += ` --type ${type}`;
+
+      // Add glob pattern
+      if (glob) cmd += ` --glob "${glob}"`;
+
+      // Add pattern and path
+      cmd += ` "${pattern}"`;
+      if (path !== ".") cmd += ` "${path}"`;
+
+      // Apply head limit if specified
+      if (head_limit) cmd += ` | head -${head_limit}`;
 
       const { stdout } = await execAsync(cmd);
-      return { results: stdout || 'No matches found' };
+      return { results: stdout || "No matches found" };
     } catch (error) {
-      return { results: 'No matches found' };
+      return { results: "No matches found" };
     }
   },
 });

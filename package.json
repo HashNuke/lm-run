@@ -4,7 +4,7 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "build": "bun build index.ts --outfile dist/lm-run --target bun",
+    "build": "bun build index.ts --outdir dist --target bun --loader .hbs:file",
     "chat": "bun run index.ts --chat --yolo --mcp-config tests/mcp.sample.json --system-prompt \"You are an interactive CLI tool that helps users with software engineering tasks. Use the tools available to you to assist the user\"",
     "run": "bun run index.ts --run --yolo --mcp-config tests/mcp.sample.json --system-prompt \"You are a helpful AI assistant\"",
     "stream": "bun run index.ts --stream",
@@ -15,10 +15,11 @@
   },
   "devDependencies": {
     "@ai-sdk/google": "^2.0.8",
-    "@ai-sdk/groq": "^2.0.12",
+    "@ai-sdk/groq": "^2.0.13",
     "@ai-sdk/ui-utils": "^1.2.11",
     "@playwright/mcp": "^0.0.34",
     "@types/bun": "latest",
+    "@types/turndown": "^5.0.5",
     "@types/uuid": "^10.0.0"
   },
   "peerDependencies": {
@@ -26,9 +27,12 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.17.3",
+    "@types/glob": "^9.0.0",
     "ai": "^5.0.20",
+    "glob": "^11.0.3",
     "handlebars": "^4.7.8",
     "tslog": "^4.9.3",
+    "turndown": "^7.2.1",
     "uuid": "^11.1.0",
     "zod": "^4.0.17"
   }

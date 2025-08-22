@@ -3,9 +3,7 @@ import { z } from "zod";
 import type { ModelMessage, SystemModelMessage } from "ai";
 import type { SessionConfig } from "./types";
 import { logger } from "./logger";
-import { getModelForMode } from "./model-utils";
-import { createConfiguredRegistry } from "./provider-registry";
-import { formatModelString } from './model-utils';
+import { getModelsByMode } from "./models-by-mode";
 
 // Schema for the next speaker check response
 const NextSpeakerSchema = z.object({
@@ -69,16 +67,10 @@ export async function checkNextSpeaker(
 
   try {
     // Use lite model for this check (faster/cheaper)
-    const liteModelConfig = getModelForMode(config.models, 'lite');
-    const registry = await createConfiguredRegistry(liteModelConfig.provider, config.providerConfig);
-    const modelString = formatModelString(liteModelConfig.provider, liteModelConfig.model);
-    const liteModel = registry.languageModel(modelString as any);
+    const modelsByMode = getModelsByMode();
+    const liteModel = modelsByMode.languageModel('lite');
 
-    logger.info('Using generateObject to determine next speaker', {
-      provider: liteModelConfig.provider,
-      model: liteModelConfig.model,
-      modelString
-    });
+    logger.info('Using generateObject to determine next speaker with lite model');
 
     const checkMsg: SystemModelMessage = {
       role: 'system',

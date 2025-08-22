@@ -1,11 +1,10 @@
-import { createConfiguredRegistry } from "./provider-registry";
-import { formatModelString } from './model-utils';
+import { initializeModelsByMode, getModelsByMode } from "./models-by-mode";
 import type { ProviderConfig } from "./types";
 import { initializeTools, toolRegistry, setToolPermissions } from "./tools/index.js";
 import type { SessionConfig } from "./types";
 import { logger } from "./logger";
 import { MCPClientManager } from "./mcp/client-manager.js";
-import { getModelForMode, describeModelsConfig } from "./model-utils";
+import { describeModelsConfig } from "./model-utils";
 
 export async function setup(config: SessionConfig, outputHandler: any) {
   // Initialize built-in tools
@@ -126,18 +125,17 @@ export async function setup(config: SessionConfig, outputHandler: any) {
   }
   logger.info('Using configuration', { models: describeModelsConfig(config.models) });
 
-  // Get the work model configuration
-  const workModel = getModelForMode(config.models, 'work');
-
-  // Create the provider registry with only the required provider
+  // Initialize the global models-by-mode provider
   let model;
   try {
-    const registry = await createConfiguredRegistry(workModel.provider, config.providerConfig);
-    const modelString = formatModelString(workModel.provider, workModel.model);
-    model = registry.languageModel(modelString as any);
-    logger.info('Provider initialized successfully', { provider: workModel.provider, model: workModel.model, modelString });
+    await initializeModelsByMode(config.models, config.providerConfig);
+    const modelsByMode = getModelsByMode();
+    model = modelsByMode.languageModel('work');
+    logger.info('Models-by-mode provider initialized successfully', { 
+      models: config.models 
+    });
   } catch (error: any) {
-    logger.error('Failed to initialize provider', { error: error.message });
+    logger.error('Failed to initialize models-by-mode provider', { error: error.message });
     throw error; // Let the caller handle the error appropriately
   }
 

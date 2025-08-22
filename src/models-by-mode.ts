@@ -1,0 +1,79 @@
+import { customProvider } from 'ai';
+import type { ModelsConfig } from "./types";
+import { loadProvider } from './provider-loader';
+import { logger } from './logger';
+
+let modelsByMode: any = null;
+
+/**
+ * Initialize the global models-by-mode provider
+ * Creates a custom provider with 'lite', 'work', and 'think' language models
+ */
+export async function initializeModelsByMode(
+  models: ModelsConfig,
+  providerConfig?: string
+): Promise<void> {
+  // Parse provider configuration JSON if provided
+  let config: Record<string, any> = {};
+
+  if (providerConfig) {
+    try {
+      config = JSON.parse(providerConfig);
+      logger.info('Parsed provider configuration', { providers: Object.keys(config) });
+    } catch (error) {
+      logger.error('Failed to parse provider configuration', { error, providerConfig });
+      throw new Error(`Invalid provider configuration JSON: ${error}`);
+    }
+  }
+
+  // Get unique providers needed
+  const uniqueProviders = new Set([
+    models.lite.provider,
+    models.work.provider,
+    models.think.provider
+  ]);
+
+  // Load all required providers
+  const providers: Record<string, any> = {};
+  for (const providerName of uniqueProviders) {
+    providers[providerName] = await loadProvider(providerName);
+  }
+
+  logger.info('Creating models-by-mode provider', {
+    providers: Object.keys(providers),
+    models: {
+      lite: `${models.lite.provider}:${models.lite.model}`,
+      work: `${models.work.provider}:${models.work.model}`,
+      think: `${models.think.provider}:${models.think.model}`
+    }
+  });
+
+  // Create custom provider with mode-based language models
+  modelsByMode = customProvider({
+    languageModels: {
+      lite: providers[models.lite.provider](models.lite.model),
+      work: providers[models.work.provider](models.work.model),
+      think: providers[models.think.provider](models.think.model)
+    }
+  });
+
+  logger.info('Models-by-mode provider initialized successfully');
+}
+
+/**
+ * Get the global models-by-mode provider
+ * Usage: getModelsByMode().languageModel('lite' | 'work' | 'think')
+ */
+export function getModelsByMode() {
+  if (!modelsByMode) {
+    throw new Error('Models-by-mode provider not initialized. Call initializeModelsByMode first.');
+  }
+  return modelsByMode;
+}
+
+/**
+ * Reset the global provider (useful for testing)
+ */
+export function resetModelsByMode(): void {
+  modelsByMode = null;
+}

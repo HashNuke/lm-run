@@ -1,80 +1,125 @@
-import { describe, test, expect, beforeEach, mock } from "bun:test";
+import { describe, test, expect, beforeEach, mock, afterEach } from "bun:test";
 import {
-  createConfiguredRegistry,
-} from "../src/provider-registry";
+  initializeModelsByMode,
+  getModelsByMode,
+  resetModelsByMode
+} from "../src/models-by-mode";
+import type { ModelsConfig } from "../src/types";
 
-import { formatModelString } from '../src/model-utils';
-
-// Mock the provider-loader module
-const mockLoadProviders = mock();
+// Mock the provider-loader module  
+const mockLoadProvider = mock();
 
 mock.module('../src/provider-loader', () => ({
-  loadProviders: mockLoadProviders
+  loadProvider: mockLoadProvider
 }));
 
-describe("provider-registry", () => {
+describe("models-by-mode", () => {
   beforeEach(() => {
-    mockLoadProviders.mockClear();
+    mockLoadProvider.mockClear();
+    resetModelsByMode();
     
-    // Create mock provider objects that match AI SDK provider interface
-    const mockGoogleProvider = {
-      languageModel: (model: string) => ({ model, provider: 'google' })
-    };
+    // Create mock provider functions that match AI SDK provider interface
+    const mockGoogleProvider = (model: string) => ({ 
+      model: `google:${model}`, 
+      provider: 'google' 
+    });
     
-    const mockGroqProvider = {
-      languageModel: (model: string) => ({ model, provider: 'groq' })
-    };
+    const mockGroqProvider = (model: string) => ({ 
+      model: `groq:${model}`, 
+      provider: 'groq' 
+    });
     
-    // Mock loadProviders to return appropriate providers based on input
-    mockLoadProviders.mockImplementation(async (providers: string[]) => {
-      const result: Record<string, any> = {};
-      
-      for (const provider of providers) {
-        if (provider === 'google') {
-          result.google = mockGoogleProvider;
-        } else if (provider === 'groq') {
-          result.groq = mockGroqProvider;
-        } else if (provider === 'unknown') {
-          throw new Error(`Provider '${provider}' is not supported`);
-        }
+    // Mock loadProvider to return appropriate provider based on input
+    mockLoadProvider.mockImplementation(async (providerName: string) => {
+      if (providerName === 'google') {
+        return mockGoogleProvider;
+      } else if (providerName === 'groq') {
+        return mockGroqProvider;
+      } else {
+        throw new Error(`Provider '${providerName}' is not supported`);
       }
-      
-      if (Object.keys(result).length === 0) {
-        throw new Error('Failed to load any providers');
-      }
-      
-      return result;
     });
   });
 
-  describe("createConfiguredRegistry", () => {
-    test("should create registry with specified providers", async () => {
-      const registry = await createConfiguredRegistry(['google', 'groq']);
+  describe("initializeModelsByMode", () => {
+    test("should create models-by-mode provider with different models", async () => {
+      const models: ModelsConfig = {
+        lite: { provider: "google", model: "gemini-2.0-flash" },
+        work: { provider: "groq", model: "llama-3.1-8b-instant" },
+        think: { provider: "google", model: "gemini-2.0-flash-thinking" }
+      };
 
-      // Test that we can access google and groq providers
-      expect(() => registry.languageModel("google:gemini-2.0-flash")).not.toThrow();
-      expect(() => registry.languageModel("groq:llama-3.1-8b-instant")).not.toThrow();
+      await initializeModelsByMode(models);
+      const modelsByMode = getModelsByMode();
+
+      // Test that we can access all mode models
+      const liteModel = modelsByMode.languageModel('lite');
+      const workModel = modelsByMode.languageModel('work');
+      const thinkModel = modelsByMode.languageModel('think');
+
+      expect(liteModel.model).toBe("google:gemini-2.0-flash");
+      expect(workModel.model).toBe("groq:llama-3.1-8b-instant");
+      expect(thinkModel.model).toBe("google:gemini-2.0-flash-thinking");
+    });
+
+    test("should handle same provider for all modes", async () => {
+      const models: ModelsConfig = {
+        lite: { provider: "google", model: "gemini-2.0-flash" },
+        work: { provider: "google", model: "gemini-2.0-flash" },
+        think: { provider: "google", model: "gemini-2.0-flash" }
+      };
+
+      await initializeModelsByMode(models);
+      const modelsByMode = getModelsByMode();
+
+      // Test that all modes work with the same provider
+      const liteModel = modelsByMode.languageModel('lite');
+      const workModel = modelsByMode.languageModel('work');
+      const thinkModel = modelsByMode.languageModel('think');
+
+      expect(liteModel.model).toBe("google:gemini-2.0-flash");
+      expect(workModel.model).toBe("google:gemini-2.0-flash");
+      expect(thinkModel.model).toBe("google:gemini-2.0-flash");
     });
 
     test("should handle provider config", async () => {
-      const registry = await createConfiguredRegistry(['google'], "{}");
+      const models: ModelsConfig = {
+        lite: { provider: "google", model: "gemini-2.0-flash" },
+        work: { provider: "google", model: "gemini-2.0-flash" },
+        think: { provider: "google", model: "gemini-2.0-flash" }
+      };
 
-      // Should have google provider
-      expect(() => registry.languageModel("google:gemini-2.0-flash")).not.toThrow();
+      await initializeModelsByMode(models, "{}");
+      const modelsByMode = getModelsByMode();
+
+      // Should work with config
+      expect(() => modelsByMode.languageModel('work')).not.toThrow();
     });
 
     test("should throw error for invalid JSON config", async () => {
+      const models: ModelsConfig = {
+        lite: { provider: "google", model: "gemini-2.0-flash" },
+        work: { provider: "google", model: "gemini-2.0-flash" },
+        think: { provider: "google", model: "gemini-2.0-flash" }
+      };
+
       try {
-        await createConfiguredRegistry(['google'], "invalid json");
+        await initializeModelsByMode(models, "invalid json");
         expect(true).toBe(false); // Should not reach here
       } catch (error: any) {
         expect(error.message).toContain("Invalid provider configuration JSON");
       }
     });
 
-    test("should handle unknown provider", async () => {
+    test("should throw error for unknown provider", async () => {
+      const models: ModelsConfig = {
+        lite: { provider: "unknown", model: "some-model" },
+        work: { provider: "unknown", model: "some-model" },
+        think: { provider: "unknown", model: "some-model" }
+      };
+
       try {
-        await createConfiguredRegistry(['unknown']);
+        await initializeModelsByMode(models);
         expect(true).toBe(false); // Should not reach here
       } catch (error: any) {
         expect(error.message).toContain("not supported");
@@ -82,28 +127,45 @@ describe("provider-registry", () => {
     });
   });
 
-  describe("single provider usage", () => {
-    test("should create registry with single provider string", async () => {
-      const registry = await createConfiguredRegistry('google');
+  describe("getModelsByMode", () => {
+    test("should throw error if not initialized", () => {
+      expect(() => getModelsByMode()).toThrow("not initialized");
+    });
 
-      // Test that we can access google provider
-      expect(() => registry.languageModel("google:gemini-2.0-flash")).not.toThrow();
+    test("should return initialized provider", async () => {
+      const models: ModelsConfig = {
+        lite: { provider: "google", model: "gemini-2.0-flash" },
+        work: { provider: "google", model: "gemini-2.0-flash" },
+        think: { provider: "google", model: "gemini-2.0-flash" }
+      };
+
+      await initializeModelsByMode(models);
+      const modelsByMode = getModelsByMode();
+      
+      expect(modelsByMode).toBeDefined();
+      expect(typeof modelsByMode.languageModel).toBe('function');
     });
   });
 
-  
+  describe("integration with mixed providers", () => {
+    test("should work with different providers for different modes", async () => {
+      const models: ModelsConfig = {
+        lite: { provider: "google", model: "gemini-2.0-flash" },
+        work: { provider: "groq", model: "llama-3.1-8b-instant" },
+        think: { provider: "google", model: "gemini-2.0-flash-thinking" }
+      };
 
-  describe("integration with model selection", () => {
-    test("should work with different model configurations", async () => {
-      const registry = await createConfiguredRegistry(['google', 'groq']);
+      await initializeModelsByMode(models);
+      const modelsByMode = getModelsByMode();
 
-      // Test single model access
-      const modelString = formatModelString("google", "gemini-2.0-flash");
-      expect(() => registry.languageModel(modelString)).not.toThrow();
+      // Test that different providers work correctly
+      const liteModel = modelsByMode.languageModel('lite');
+      const workModel = modelsByMode.languageModel('work');
+      const thinkModel = modelsByMode.languageModel('think');
 
-      // Test groq model access
-      const groqModelString = formatModelString("groq", "llama-3.1-8b-instant");
-      expect(() => registry.languageModel(groqModelString)).not.toThrow();
+      expect(liteModel.provider).toBe('google');
+      expect(workModel.provider).toBe('groq'); 
+      expect(thinkModel.provider).toBe('google');
     });
   });
 });

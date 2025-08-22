@@ -14,6 +14,8 @@
     "run:groq": "bun run chat --provider groq --model openai/gpt-oss-20b"
   },
   "devDependencies": {
+    "@ai-sdk/google": "^2.0.8",
+    "@ai-sdk/groq": "^2.0.12",
     "@ai-sdk/ui-utils": "^1.2.11",
     "@types/bun": "latest",
     "@types/uuid": "^10.0.0"
@@ -22,8 +24,6 @@
     "typescript": "^5.9.2"
   },
   "dependencies": {
-    "@ai-sdk/google": "^2.0.7",
-    "@ai-sdk/groq": "^2.0.11",
     "@modelcontextprotocol/sdk": "^1.17.3",
     "ai": "^5.0.20",
     "tslog": "^4.9.3",

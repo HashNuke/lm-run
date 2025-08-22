@@ -4,7 +4,7 @@ import type { ModelMessage } from "ai";
 import type { SessionConfig } from "./types";
 import { logger } from "./logger";
 import { getModelForMode } from "./model-utils";
-import { ProviderFactory } from "./providers";
+import { createConfiguredRegistry, formatModelString } from "./provider-registry";
 
 // Schema for the next speaker check response
 const NextSpeakerSchema = z.object({
@@ -69,11 +69,14 @@ export async function checkNextSpeaker(
   try {
     // Use lite model for this check (faster/cheaper)
     const liteModelConfig = getModelForMode(config.models, 'lite');
-    const liteModel = await ProviderFactory.createProvider(liteModelConfig);
+    const registry = await createConfiguredRegistry(liteModelConfig.provider, config.providerConfig);
+    const modelString = formatModelString(liteModelConfig.provider, liteModelConfig.model);
+    const liteModel = registry.languageModel(modelString);
     
     logger.info('Using generateObject to determine next speaker', {
       provider: liteModelConfig.provider,
-      model: liteModelConfig.model
+      model: liteModelConfig.model,
+      modelString
     });
     
     const result = await generateObject({

@@ -35,6 +35,9 @@
 - [x] Mode-specific model selection (--lite-model, --work-model, --think-model)
 - [x] Mode-specific provider selection (--lite-provider, --work-provider, --think-provider)
 - [x] checkNextSpeaker implementation for intelligent conversation continuation
+- [x] Provider Registry integration using AI SDK's createProviderRegistry
+- [x] Dynamic provider configuration via --provider-config JSON option
+- [x] Support for provider:model syntax in registry
 
 ## To Implement 🚧
 

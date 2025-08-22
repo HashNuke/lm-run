@@ -3,9 +3,9 @@
 import { parseArgs } from "util";
 import { runSession } from "./src/run";
 import type { SessionConfig } from "./src/types";
-import { ProviderFactory } from "./src/providers";
 import { logger } from "./src/logger";
 import { createModelsConfig } from "./src/model-utils";
+import { getFormattedProvidersList } from "./src/models-dev";
 
 async function main() {
   // Parse arguments with new option-based structure
@@ -27,6 +27,10 @@ async function main() {
       "model-config": {
         type: "string",
         description: "JSON string for multi-model configuration"
+      },
+      "provider-config": {
+        type: "string",
+        description: "JSON string for provider configuration"
       },
       yolo: {
         type: "boolean",
@@ -61,6 +65,10 @@ async function main() {
         short: "h",
         default: false,
       },
+      "list-providers": {
+        type: "boolean",
+        default: false,
+      },
     },
     strict: false,
     allowPositionals: true,
@@ -74,6 +82,7 @@ async function main() {
   const denyTools = values.deny ? (values.deny as string).split(',').map(s => s.trim()) : undefined;
   const systemPrompt = values["system-prompt"] as string | undefined;
   const mcpConfig = values["mcp-config"] as string | undefined;
+  const providerConfig = values["provider-config"] as string | undefined;
   const promptFlag = values.p as string;
   
   // Extract mode options
@@ -81,6 +90,7 @@ async function main() {
   const runMode = values.run as boolean;
   const streamMode = values.stream as boolean;
   const helpFlag = values.help as boolean;
+  const listProvidersFlag = values["list-providers"] as boolean;
   
   // Show help if requested
   if (helpFlag) {
@@ -88,13 +98,20 @@ async function main() {
     process.exit(0);
   }
 
-  // Validate provider
-  const supportedProviders = ProviderFactory.getSupportedProviders();
-  if (!supportedProviders.includes(provider.toLowerCase())) {
-    console.error(`Error: Unsupported provider '${provider}'`);
-    console.error(`Supported providers: ${supportedProviders.join(", ")}`);
-    process.exit(1);
+  // Show providers list if requested
+  if (listProvidersFlag) {
+    try {
+      const providersList = await getFormattedProvidersList();
+      console.log(providersList);
+      process.exit(0);
+    } catch (error: any) {
+      console.error('Error: Failed to fetch providers list');
+      console.error(error.message);
+      process.exit(1);
+    }
   }
+
+  // Provider validation is now handled by the dynamic loading system
 
   // Create models configuration
   let models;
@@ -145,6 +162,7 @@ async function main() {
     // Keep legacy fields for backwards compatibility
     provider,
     model,
+    providerConfig,
     yolo,
     allowedTools: allowTools,
     denyedTools: denyTools,
@@ -216,6 +234,8 @@ function showHelp() {
   console.log("\nOther Options:");
   console.log("  --system-prompt <prompt> Custom system prompt for the AI");
   console.log("  --mcp-config <path>   Path to MCP server configuration file");
+  console.log("  --provider-config <json> JSON configuration for providers");
+  console.log("  --list-providers      List all available AI providers");
   console.log("  -h, --help            Show this help message");
   console.log("\nExamples:");
   console.log("  llm-run                        # Interactive chat (default)");

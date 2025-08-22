@@ -1,6 +1,18 @@
 # Provider Configuration
 
-## Google (Gemini)
+llm-run supports dynamic provider loading through integration with [models.dev](https://models.dev). This means you can use any AI provider without it being bundled with llm-run.
+
+## How Dynamic Provider Loading Works
+
+1. **On-demand Installation**: When you specify a provider that isn't installed, llm-run will tell you exactly how to install it
+2. **Automatic Detection**: llm-run uses the [models.dev](https://models.dev) API to get the latest provider information  
+3. **Environment Setup**: You'll get instructions for required environment variables
+
+## Built-in Providers
+
+These providers are currently included with llm-run:
+
+### Google (Gemini)
 
 To use Google's Gemini models with llm-run, you need to configure your API key:
 
@@ -10,22 +22,22 @@ To use Google's Gemini models with llm-run, you need to configure your API key:
    export GOOGLE_GENERATIVE_AI_API_KEY="your-api-key-here"
    ```
 
-### Available Models
+#### Available Models
 - `gemini-2.0-flash-exp` (default)
 - `gemini-1.5-flash`
 - `gemini-1.5-pro`
 - `gemini-2.0-flash-thinking`
 
-### Usage
+#### Usage
 ```bash
 # Use default model (gemini-2.0-flash-exp)
 bun run chat:google
 
 # Specify a different model
-bun run llm-run.ts -c --provider google --model gemini-1.5-pro
+llm-run --provider google --model gemini-1.5-pro
 ```
 
-## Groq
+### Groq
 
 To use Groq models with llm-run, you need to configure your API key:
 
@@ -35,7 +47,7 @@ To use Groq models with llm-run, you need to configure your API key:
    export GROQ_API_KEY="your-api-key-here"
    ```
 
-### Available Models
+#### Available Models
 - `llama-3.3-70b-versatile`
 - `llama-3.2-90b-text-preview`
 - `llama-3.2-11b-text-preview`
@@ -46,11 +58,47 @@ To use Groq models with llm-run, you need to configure your API key:
 - `mixtral-8x7b-32768`
 - `gemma2-9b-it`
 
-### Usage
+#### Usage
 ```bash
-# Use configured model (moonshotai/kimi-k2-instruct)
+# Use configured model
 bun run chat:groq
 
 # Specify a different model
-bun run llm-run.ts -c --provider groq --model llama-3.3-70b-versatile
+llm-run --provider groq --model llama-3.3-70b-versatile
 ```
+
+## Adding New Providers
+
+To use a provider that isn't built-in (like OpenAI, Anthropic, etc.):
+
+1. Try using the provider:
+   ```bash
+   llm-run --provider openai --model gpt-4
+   ```
+
+2. llm-run will show you installation instructions:
+   ```
+   Provider 'openai' is not installed.
+   
+   To use the 'openai' provider:
+   
+   1. Install the package:
+      bun add @ai-sdk/openai
+   
+   2. Set the required environment variables:
+      export OPENAI_API_KEY=your_openai_api_key_here
+   ```
+
+3. Follow the instructions and try again
+
+## Supported Providers
+
+All providers from the [AI SDK](https://ai-sdk.dev) are supported through dynamic loading. Some examples:
+
+- **OpenAI**: `@ai-sdk/openai` - Requires `OPENAI_API_KEY`
+- **Anthropic**: `@ai-sdk/anthropic` - Requires `ANTHROPIC_API_KEY`
+- **Azure OpenAI**: `@ai-sdk/azure` - Requires Azure configuration
+- **Cohere**: `@ai-sdk/cohere` - Requires `COHERE_API_KEY`
+- **Mistral**: `@ai-sdk/mistral` - Requires `MISTRAL_API_KEY`
+
+For the most up-to-date list and requirements, visit [models.dev](https://models.dev).

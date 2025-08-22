@@ -1,4 +1,4 @@
-import { ProviderFactory } from "./providers";
+import { createConfiguredRegistry, formatModelString } from "./provider-registry";
 import type { ProviderConfig } from "./types";
 import { initializeTools, toolRegistry, setToolPermissions } from "./tools/index.js";
 import type { SessionConfig } from "./types";
@@ -130,12 +130,16 @@ export async function setup(config: SessionConfig, outputHandler: any) {
   }
   logger.info('Using configuration', { models: describeModelsConfig(config.models) });
   
-  // Create the provider for the work model (main model for turn execution)
+  // Get the work model configuration 
+  const workModel = getModelForMode(config.models, 'work');
+  
+  // Create the provider registry with only the required provider
   let model;
   try {
-    const workModel = getModelForMode(config.models, 'work');
-    model = await ProviderFactory.createProvider(workModel);
-    logger.info('Provider initialized successfully', { provider: workModel.provider, model: workModel.model });
+    const registry = await createConfiguredRegistry(workModel.provider, config.providerConfig);
+    const modelString = formatModelString(workModel.provider, workModel.model);
+    model = registry.languageModel(modelString);
+    logger.info('Provider initialized successfully', { provider: workModel.provider, model: workModel.model, modelString });
   } catch (error: any) {
     logger.error('Failed to initialize provider', { error: error.message });
     throw error; // Let the caller handle the error appropriately

@@ -43,8 +43,7 @@ describe("checkNextSpeaker", () => {
       }
     ];
 
-    const mockModel = new MockLanguageModelV2();
-    const result = await checkNextSpeaker(messages, mockModel, mockConfig);
+    const result = await checkNextSpeaker(messages, mockConfig);
     
     expect(result).not.toBeNull();
     expect(result?.next_speaker).toBe("model");
@@ -73,8 +72,7 @@ describe("checkNextSpeaker", () => {
       }
     ];
 
-    const mockModel = new MockLanguageModelV2();
-    const result = await checkNextSpeaker(messages, mockModel, mockConfig);
+    const result = await checkNextSpeaker(messages, mockConfig);
     
     expect(result).not.toBeNull();
     expect(result?.next_speaker).toBe("model");
@@ -84,9 +82,8 @@ describe("checkNextSpeaker", () => {
 
   test("should return null for empty messages", async () => {
     const messages: ModelMessage[] = [];
-    const mockModel = new MockLanguageModelV2();
     
-    const result = await checkNextSpeaker(messages, mockModel, mockConfig);
+    const result = await checkNextSpeaker(messages, mockConfig);
     
     expect(result).toBeNull();
   });
@@ -110,28 +107,13 @@ describe("checkNextSpeaker", () => {
       { role: "assistant", content: "Hi there! How can I help you today?" }
     ];
 
-    const mockModel = new MockLanguageModelV2({
-      doGenerate: async () => ({
-        finishReason: "stop",
-        usage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 },
-        content: [{
-          type: "text",
-          text: JSON.stringify({
-            reasoning: "Assistant asked a question, user should respond",
-            next_speaker: "user"
-          })
-        }],
-        warnings: []
-      })
-    });
-
-    // Note: This test would need proper mocking of ProviderFactory.createProvider
+    // Note: This test would need proper mocking of the provider registry
     // For now, we're testing that the function handles the config without errors
     try {
-      await checkNextSpeaker(messages, mockModel, multiModeConfig);
+      await checkNextSpeaker(messages, multiModeConfig);
     } catch (error: any) {
       // Expected to fail due to provider initialization in real scenario
-      // In a real test, we'd mock ProviderFactory
+      // In a real test, we'd mock the provider registry
       expect(error.message).toContain("API key");
     }
   });

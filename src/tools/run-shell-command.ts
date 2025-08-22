@@ -262,6 +262,10 @@ export class RunShellCommandTool extends BaseTool<RunShellCommandToolParams, Too
     );
   }
 
+  getHint = (params: RunShellCommandToolParams): string => {
+    return params.command || '';
+  }
+
   protected override validateToolParams(params: RunShellCommandToolParams): string | null {
     if (!params.command || !params.command.trim()) {
       return 'Command cannot be empty.';

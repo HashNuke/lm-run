@@ -4,7 +4,7 @@
 
 import { tool } from 'ai';
 import { z } from 'zod';
-import { AnyTool } from './types.js';
+import type { AnyTool } from './types.js';
 import type { MCPToolInfo, ToolValidationResult } from '../mcp/types.js';
 import { isMCPTool, parseMCPToolName } from '../mcp/types.js';
 import { MCPClientManager } from '../mcp/client-manager.js';
@@ -30,6 +30,21 @@ export class ToolRegistry {
    */
   getTool(name: string): AnyTool | undefined {
     return this.tools.get(name) || this.mcpTools.get(name);
+  }
+
+  /**
+   * Get a hint string for a tool with given parameters
+   */
+  getToolHint(toolName: string, params: any): string {
+    const tool = this.getTool(toolName);
+    if (!tool || !tool.getHint) {
+      return '';
+    }
+    try {
+      return tool.getHint(params);
+    } catch (error) {
+      return '';
+    }
   }
 
   /**

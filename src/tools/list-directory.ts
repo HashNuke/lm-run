@@ -244,6 +244,10 @@ export class ListDirectoryTool extends BaseTool<ListDirectoryToolParams, ToolRes
     );
   }
 
+  getHint = (params: ListDirectoryToolParams): string => {
+    return params.absolute_path || process.cwd();
+  }
+
   protected override validateToolParams(params: ListDirectoryToolParams): string | null {
     // Default to current working directory if no path provided
     if (!params.absolute_path || params.absolute_path.trim() === '') {

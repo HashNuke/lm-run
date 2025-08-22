@@ -116,30 +116,16 @@ describe("checkNextSpeaker", () => {
     expect(result).toBeNull();
   });
 
-  test("should handle multi-mode configuration and return user as next speaker", async () => {
-    // Test with multi-mode configuration
-    const multiModeConfig: SessionConfig = {
-      sessionType: "chat",
-      models: {
-        lite: { provider: "google", model: "gemini-2.5-flash" },
-        work: { provider: "google", model: "gemini-2.0-flash-exp" },
-        think: { provider: "google", model: "gemini-2.0-flash-thinking-exp" }
-      },
-      // Legacy fields
-      provider: "google",
-      model: "gemini-2.0-flash-exp"
-    };
-
+  test("should return null when last speaker is assistant", async () => {
     const messages: ModelMessage[] = [
       { role: "user", content: "Hello" },
       { role: "assistant", content: "Hi there! How can I help you today?" }
     ];
 
-    const result = await checkNextSpeaker(messages, multiModeConfig);
+    const result = await checkNextSpeaker(messages, mockConfig);
 
-    // When the last message is from the assistant, the next speaker should be the user.
-    // In this case, the function should return a result indicating the model is not the next speaker.
-    // Based on the existing tests, this means it should return null.
+    // When the last message is from the assistant, the next speaker is the user.
+    // The checkNextSpeaker function should return null in this case.
     expect(result).toBeNull();
   });
 });

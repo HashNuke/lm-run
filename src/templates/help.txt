@@ -1,0 +1,40 @@
+Usage: lm-run [options]
+
+Mode Options (default: --chat):
+  --chat                Interactive chat mode (default)
+  --run                 Run a single prompt and exit
+  --stream              Stream mode for JSON I/O
+
+General Options:
+  -p "prompt"           Prompt (required for --run mode)
+  --provider <provider> AI provider (default: google)
+  --model <model>       Model to use (default: gemini-2.0-flash-exp)
+  --model-config <json> JSON config for multi-model setup (see examples)
+
+Tool Options:
+  --yolo                Enable all tools (YOLO mode)
+  --allow <tools>       Comma-separated list of allowed tools
+  --deny <tools>        Comma-separated list of denied tools
+
+Other Options:
+  --system-prompt <prompt> Custom system prompt for the AI
+  --mcp-config <path>   Path to MCP server configuration file
+  --provider-config <json> JSON configuration for providers
+  --list-providers      List all available AI providers
+  -h, --help            Show this help message
+
+Examples:
+  lm-run                        # Interactive chat (default)
+  lm-run --chat                 # Interactive chat (explicit)
+  lm-run --run -p "What is 2+2?" # Run single prompt
+  lm-run --run "List files" --yolo # Run with all tools enabled
+  lm-run --stream               # Stream mode for JSON I/O
+
+Model Configuration Examples:
+  # Single model via JSON (same as --provider/--model):
+  lm-run --model-config '{"provider":"google","model":"gemini-2.5-flash"}'
+
+  # Different models for different tasks (lite/work/think modes):
+  lm-run --model-config '{"lite":{"provider":"google","model":"gemini-2.0-flash"},
+                           "work":{"provider":"google","model":"gemini-2.0-flash-exp"},
+                           "think":{"provider":"google","model":"gemini-2.0-flash-thinking-exp"}}'

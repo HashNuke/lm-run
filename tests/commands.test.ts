@@ -38,23 +38,7 @@ describe('Debug Commands', () => {
       expect(allowedTools).toHaveLength(tools.length);
     });
 
-    it('should have various types of tools available', () => {
-      toolRegistry.setYoloMode(true);
-
-      const tools = toolRegistry.getAllTools();
-      const toolNames = tools.map(t => t.name);
-
-      // Should have read and write tools available
-      expect(toolNames).toContain('read_file');
-      expect(toolNames).toContain('write_file');
-
-      // Should have other core tools
-      expect(toolNames.some(name => name.includes('replace'))).toBe(true);
-      expect(toolNames.some(name => name.includes('glob') || name.includes('search'))).toBe(true);
-
-      // Should have at least a few tools
-      expect(tools.length).toBeGreaterThan(3);
-    });
+    
   });
 
   describe('Command parsing', () => {

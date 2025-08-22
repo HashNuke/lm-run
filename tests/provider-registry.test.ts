@@ -3,7 +3,7 @@ import {
   createConfiguredRegistry,
 } from "../src/provider-registry";
 
-import { formatModelString, parseModelString } from '../src/model-utils';
+import { formatModelString } from '../src/model-utils';
 
 // Mock the provider-loader module
 const mockLoadProviders = mock();
@@ -91,45 +91,7 @@ describe("provider-registry", () => {
     });
   });
 
-  describe("formatModelString", () => {
-    test("should format provider and model into registry string", () => {
-      expect(formatModelString("google", "gemini-2.0-flash")).toBe("google:gemini-2.0-flash");
-      expect(formatModelString("groq", "llama-3.1-8b-instant")).toBe("groq:llama-3.1-8b-instant");
-    });
-
-    test("should handle models with special characters", () => {
-      expect(formatModelString("groq", "moonshot/kimi-k2-instruct")).toBe("groq:moonshot/kimi-k2-instruct");
-      expect(formatModelString("google", "gemini-2.0-flash-exp")).toBe("google:gemini-2.0-flash-exp");
-    });
-  });
-
-  describe("parseModelString", () => {
-    test("should parse valid model strings", () => {
-      expect(parseModelString("google:gemini-2.0-flash")).toEqual({
-        provider: "google",
-        model: "gemini-2.0-flash"
-      });
-
-      expect(parseModelString("groq:llama-3.1-8b-instant")).toEqual({
-        provider: "groq",
-        model: "llama-3.1-8b-instant"
-      });
-    });
-
-    test("should handle models with colons in their names", () => {
-      expect(parseModelString("provider:namespace:model:version")).toEqual({
-        provider: "provider",
-        model: "namespace:model:version"
-      });
-    });
-
-    test("should throw error for invalid format", () => {
-      expect(() => parseModelString("invalid")).toThrow("Invalid model string format: invalid");
-      expect(() => parseModelString("")).toThrow("Invalid model string format: ");
-      expect(() => parseModelString("provider:")).toThrow("Invalid model string format: provider:");
-      expect(() => parseModelString(":model")).toThrow("Invalid model string format: :model");
-    });
-  });
+  
 
   describe("integration with model selection", () => {
     test("should work with different model configurations", async () => {

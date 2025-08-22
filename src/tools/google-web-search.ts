@@ -176,6 +176,10 @@ export class GoogleWebSearchTool extends BaseTool<GoogleWebSearchToolParams, Too
     );
   }
 
+  getHint = (params: GoogleWebSearchToolParams): string => {
+    return params.query || '';
+  }
+
   public override validateToolParams(params: GoogleWebSearchToolParams): string | null {
     if (!params.query || params.query.trim() === '') {
       return "The 'query' parameter must be non-empty.";

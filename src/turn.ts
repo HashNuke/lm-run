@@ -85,21 +85,20 @@ export async function executeTurn(model: any, messages: ModelMessage[], config: 
             });
             
             if (config.sessionType !== 'stream') {
-              outputHandler.publishOutput(`\n🔧 Tool Call: ${content.toolName}`);
-              outputHandler.publishOutput('📥 Input: ' + JSON.stringify(content.input, null, 2));
+              const hint = toolRegistry.getToolHint(content.toolName, content.input);
+              
+              outputHandler.publishOutput(`[Tool] ${content.toolName}`);
+              if (hint) {
+                outputHandler.publishOutput(hint);
+              }
             }
           } else if (content.type === 'tool-result') {
-            const output = typeof content.output === 'string' 
-              ? content.output.substring(0, 200) + (content.output.length > 200 ? '...' : '')
-              : JSON.stringify(content.output, null, 2);
-              
             logger.info('Tool result received', {
               toolCallId: content.toolCallId,
               outputLength: typeof content.output === 'string' ? content.output.length : 0
             });
             
             if (config.sessionType !== 'stream') {
-              outputHandler.publishOutput('📤 Output: ' + output);
               outputHandler.publishOutput('✅ Tool completed\n');
             }
           }

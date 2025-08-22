@@ -1,11 +1,15 @@
 #!/usr/bin/env bun
 
 import { parseArgs } from "util";
-import { runSession } from "./src/run";
+import { runOnce } from "./src/sessions/run-once";
+import { startChat } from "./src/sessions/chat";
+import { startStream } from "./src/sessions/stream";
 import type { SessionConfig } from "./src/types";
 import { logger } from "./src/logger";
 import { createModelsConfig } from "./src/model-utils";
 import { getFormattedProvidersList } from "./src/models-dev";
+import { readFileSync } from "fs";
+import { join } from "path";
 
 async function main() {
   // Parse arguments with new option-based structure
@@ -193,7 +197,7 @@ async function main() {
   try {
     if (sessionType === 'chat') {
       const config = createSessionConfig('chat');
-      await runSession(config);
+      await startChat(config);
     } else if (sessionType === 'run') {
       const prompt = promptFlag || positionals.join(' ');
       if (!prompt) {
@@ -203,10 +207,10 @@ async function main() {
         process.exit(1);
       }
       const config = createSessionConfig('run', prompt);
-      await runSession(config);
+      await runOnce(config);
     } else if (sessionType === 'stream') {
       const config = createSessionConfig('stream');
-      await runSession(config);
+      await startStream(config);
     }
   } catch (error: any) {
     // Handle provider initialization errors here since they happen before session starts
@@ -217,40 +221,33 @@ async function main() {
 }
 
 function showHelp() {
-  console.log("Usage: lm-run [options]");
-  console.log("\nMode Options (default: --chat):");
-  console.log("  --chat                Interactive chat mode (default)");
-  console.log("  --run                 Run a single prompt and exit");
-  console.log("  --stream              Stream mode for JSON I/O");
-  console.log("\nGeneral Options:");
-  console.log("  -p \"prompt\"           Prompt (required for --run mode)");
-  console.log("  --provider <provider> AI provider (default: google)");
-  console.log("  --model <model>       Model to use (default: gemini-2.0-flash-exp)");
-  console.log("  --model-config <json> JSON config for multi-model setup (see examples)");
-  console.log("\nTool Options:");
-  console.log("  --yolo                Enable all tools (YOLO mode)");
-  console.log("  --allow <tools>       Comma-separated list of allowed tools");
-  console.log("  --deny <tools>        Comma-separated list of denied tools");
-  console.log("\nOther Options:");
-  console.log("  --system-prompt <prompt> Custom system prompt for the AI");
-  console.log("  --mcp-config <path>   Path to MCP server configuration file");
-  console.log("  --provider-config <json> JSON configuration for providers");
-  console.log("  --list-providers      List all available AI providers");
-  console.log("  -h, --help            Show this help message");
-  console.log("\nExamples:");
-  console.log("  lm-run                        # Interactive chat (default)");
-  console.log("  lm-run --chat                 # Interactive chat (explicit)");
-  console.log("  lm-run --run -p \"What is 2+2?\" # Run single prompt");
-  console.log("  lm-run --run \"List files\" --yolo # Run with all tools enabled");
-  console.log("  lm-run --stream               # Stream mode for JSON I/O");
-  console.log("\nModel Configuration Examples:");
-  console.log("  # Single model via JSON (same as --provider/--model):");
-  console.log("  lm-run --model-config '{\"provider\":\"google\",\"model\":\"gemini-2.5-flash\"}'");
-  console.log("");
-  console.log("  # Different models for different tasks (lite/work/think modes):");
-  console.log("  lm-run --model-config '{\"lite\":{\"provider\":\"google\",\"model\":\"gemini-2.0-flash\"},");
-  console.log("                           \"work\":{\"provider\":\"google\",\"model\":\"gemini-2.0-flash-exp\"},");
-  console.log("                           \"think\":{\"provider\":\"google\",\"model\":\"gemini-2.0-flash-thinking-exp\"}}'");
+  try {
+    // Try multiple possible paths for the help template
+    const possiblePaths = [
+      join(__dirname, "src", "templates", "help.txt"),  // Development
+      join(__dirname, "templates", "help.txt"),         // Binary with templates copied
+      join(process.cwd(), "src", "templates", "help.txt"), // Current working directory
+    ];
+    
+    let helpText: string | null = null;
+    for (const helpPath of possiblePaths) {
+      try {
+        helpText = readFileSync(helpPath, "utf-8");
+        break;
+      } catch {
+        // Continue to next path
+      }
+    }
+    
+    if (!helpText) {
+      throw new Error("Help template not found in any expected location");
+    }
+    
+    console.log(helpText);
+  } catch (error) {
+    console.error("Error loading help text:", error);
+    process.exit(1);
+  }
 }
 
 // Handle Ctrl+C gracefully

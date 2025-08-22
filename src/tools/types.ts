@@ -119,6 +119,11 @@ export interface ToolBuilder<TParams extends object, TResult extends ToolResult>
   canUpdateOutput: boolean;
 
   /**
+   * Gets a hint string for display purposes from tool parameters.
+   */
+  getHint?: (params: TParams) => string;
+
+  /**
    * Validates raw parameters and builds a ready-to-execute invocation.
    */
   build(params: TParams): ToolInvocation<TParams, TResult>;

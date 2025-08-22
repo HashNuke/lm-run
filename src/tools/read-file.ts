@@ -174,6 +174,10 @@ export class ReadFileTool extends BaseTool<ReadFileToolParams, ToolResult> {
     );
   }
 
+  getHint = (params: ReadFileToolParams): string => {
+    return params.absolute_path || '';
+  }
+
   protected override validateToolParams(params: ReadFileToolParams): string | null {
     if (!params.absolute_path || params.absolute_path.trim() === '') {
       return "The 'absolute_path' parameter must be non-empty.";

@@ -60,18 +60,5 @@ describe('MCP Types', () => {
     });
   });
 
-  describe('Enums', () => {
-    it('should have correct MCPServerStatus values', () => {
-      expect(MCPServerStatus.DISCONNECTED).toBe(MCPServerStatus.DISCONNECTED);
-      expect(MCPServerStatus.CONNECTING).toBe(MCPServerStatus.CONNECTING);
-      expect(MCPServerStatus.CONNECTED).toBe(MCPServerStatus.CONNECTED);
-      expect(MCPServerStatus.ERROR).toBe(MCPServerStatus.ERROR);
-    });
-
-    it('should have correct MCPTransportType values', () => {
-      expect(MCPTransportType.STDIO).toBe(MCPTransportType.STDIO);
-      expect(MCPTransportType.HTTP).toBe(MCPTransportType.HTTP);
-      expect(MCPTransportType.SSE).toBe(MCPTransportType.SSE);
-    });
-  });
+  
 });

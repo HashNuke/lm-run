@@ -5,6 +5,7 @@ import type { SessionConfig } from './types';
 import { v7 as uuidv7 } from 'uuid';
 import type { ProviderConfig } from './types';
 import type { StepResult } from 'ai';
+import Handlebars from 'handlebars';
 
 export interface TranscriptEntry {
   id: string;
@@ -17,6 +18,7 @@ export interface TranscriptEntry {
 interface TranscriptSessionState {
   sessionId: string;
   transcriptPath: string;
+  htmlPath: string;
 }
 
 // Cache for session states to avoid recreating sessions
@@ -42,13 +44,13 @@ async function getOrCreateSessionState(config: SessionConfig): Promise<Transcrip
   // Ensure transcript directory exists
   await fs.promises.mkdir(transcriptDir, { recursive: true });
 
-  // Generate session ID and filename
+  // Generate session ID and filename using only uuidv7
   const sessionId = uuidv7();
-  const timestamp = getTimestamp();
-  const filename = `${timestamp}-${sessionId}.jsonl`;
+  const filename = `${sessionId}.jsonl`;
   const transcriptPath = path.join(transcriptDir, filename);
+  const htmlPath = path.join(transcriptDir, `${sessionId}.html`);
 
-  const sessionState = { sessionId, transcriptPath };
+  const sessionState = { sessionId, transcriptPath, htmlPath };
   sessionStates.set(sessionKey, sessionState);
 
   // Write session start entry
@@ -68,8 +70,16 @@ async function getOrCreateSessionState(config: SessionConfig): Promise<Transcrip
 /**
  * Initialize a new transcript session
  */
-export async function initializeTranscript(config: SessionConfig): Promise<void> {
-  await getOrCreateSessionState(config);
+export async function initializeTranscript(config: SessionConfig): Promise<{ jsonlPath: string; htmlPath: string }> {
+  const session = await getOrCreateSessionState(config);
+  
+  // Generate initial HTML transcript for chat sessions
+  await generateHtmlTranscript(config);
+  
+  return {
+    jsonlPath: session.transcriptPath,
+    htmlPath: session.htmlPath
+  };
 }
 
 /**
@@ -83,6 +93,9 @@ export async function recordTranscriptStep(config: SessionConfig, stepData: Step
     type: 'step',
     data: stepData
   });
+  
+  // Update HTML transcript for chat sessions
+  await generateHtmlTranscript(config);
 }
 
 /**
@@ -96,6 +109,9 @@ export async function recordTranscriptInput(config: SessionConfig, input: string
     type: 'input',
     data: { content: input }
   });
+  
+  // Update HTML transcript for chat sessions
+  await generateHtmlTranscript(config);
 }
 
 /**
@@ -109,6 +125,9 @@ export async function recordTranscriptOutput(config: SessionConfig, output: any)
     type: 'output',
     data: { content: output }
   });
+  
+  // Update HTML transcript for chat sessions
+  await generateHtmlTranscript(config);
 }
 
 /**
@@ -126,6 +145,9 @@ export async function recordTranscriptError(config: SessionConfig, error: string
     type: 'error',
     data: errorData
   });
+  
+  // Update HTML transcript for chat sessions
+  await generateHtmlTranscript(config);
 }
 
 // Helper functions
@@ -140,14 +162,83 @@ async function writeTranscriptEntry(transcriptPath: string, entry: TranscriptEnt
   }
 }
 
-function getTimestamp(): string {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  const hours = String(now.getHours()).padStart(2, '0');
-  const minutes = String(now.getMinutes()).padStart(2, '0');
-  const seconds = String(now.getSeconds()).padStart(2, '0');
-
-  return `${year}${month}${day}${hours}${minutes}${seconds}`;
+/**
+ * Read all entries from JSONL transcript file
+ */
+async function readTranscriptEntries(transcriptPath: string): Promise<TranscriptEntry[]> {
+  try {
+    const content = await fs.promises.readFile(transcriptPath, 'utf8');
+    const lines = content.trim().split('\n').filter(line => line.trim());
+    return lines.map(line => JSON.parse(line));
+  } catch (error) {
+    // If file doesn't exist or is empty, return empty array
+    return [];
+  }
 }
+
+/**
+ * Generate HTML transcript from JSONL entries
+ */
+async function generateHtmlTranscript(config: SessionConfig): Promise<void> {
+  try {
+    // Only generate HTML for chat sessions
+    if (config.sessionType !== 'chat') {
+      return;
+    }
+
+    const session = await getOrCreateSessionState(config);
+    const entries = await readTranscriptEntries(session.transcriptPath);
+    
+    // Always generate HTML even with just session-start entry
+    if (entries.length === 0) {
+      return;
+    }
+
+    // Read template file with multiple fallback paths
+    const possiblePaths = [
+      path.join(__dirname, "templates", "transcript.html.hbs"),         // Binary with templates copied
+      path.join(__dirname, "src", "templates", "transcript.html.hbs"),  // Development
+      path.join(process.cwd(), "src", "templates", "transcript.html.hbs"), // Current working directory
+    ];
+    
+    let templateContent: string | null = null;
+    for (const templatePath of possiblePaths) {
+      try {
+        templateContent = await fs.promises.readFile(templatePath, 'utf8');
+        break;
+      } catch {
+        // Continue to next path
+      }
+    }
+    
+    if (!templateContent) {
+      throw new Error("HTML template not found in any expected location");
+    }
+    
+    // Register Handlebars helpers
+    Handlebars.registerHelper('eq', function(a, b) {
+      return a === b;
+    });
+    
+    Handlebars.registerHelper('jsonStringify', function(obj, indent) {
+      return JSON.stringify(obj, null, indent);
+    });
+    
+    // Compile template
+    const template = Handlebars.compile(templateContent);
+    
+    // Generate HTML
+    const html = template({
+      sessionId: session.sessionId,
+      generatedAt: new Date().toISOString(),
+      entries: entries
+    });
+    
+    // Write HTML file
+    await fs.promises.writeFile(session.htmlPath, html, 'utf8');
+  } catch (error) {
+    console.error(`Failed to generate HTML transcript: ${error}`);
+    // Continue execution - don't let HTML generation failure break the session
+  }
+}
+

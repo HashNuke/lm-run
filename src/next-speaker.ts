@@ -1,6 +1,6 @@
 import { generateObject } from "ai";
 import { z } from "zod";
-import type { ModelMessage } from "ai";
+import type { ModelMessage, SystemModelMessage } from "ai";
 import type { SessionConfig } from "./types";
 import { logger } from "./logger";
 import { getModelForMode } from "./model-utils";
@@ -80,15 +80,17 @@ export async function checkNextSpeaker(
       modelString
     });
 
+    const checkMsg: SystemModelMessage = {
+      role: 'system',
+      content: CHECK_PROMPT
+    }
+
     const result = await generateObject({
       model: liteModel,
       schema: NextSpeakerSchema,
       messages: [
         ...messages,
-        {
-          role: 'system',
-          content: CHECK_PROMPT
-        }
+        checkMsg
       ]
     });
 

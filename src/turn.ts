@@ -1,8 +1,7 @@
 import { generateText, streamText, type ModelMessage } from "ai";
 import { toolRegistry } from "./tools/index.js";
 import type { SessionConfig } from "./types";
-import type { StepData } from "./transcript";
-import { recordTranscriptStep } from "./transcript";
+import { createOnStepFinishHandler } from "./step-handlers";
 import { logger } from "./logger";
 
 export async function executeTurn(model: any, messages: ModelMessage[], config: SessionConfig, outputHandler: any): Promise<ModelMessage[]> {
@@ -32,21 +31,7 @@ export async function executeTurn(model: any, messages: ModelMessage[], config: 
   // Use streamText with onStepFinish to capture transcript data
   const streamConfig = {
     ...generateConfig,
-    onStepFinish: async (stepResult: any) => {
-      const stepData: StepData = {
-        stepType: stepResult.stepType,
-        finishReason: stepResult.finishReason,
-        usage: stepResult.usage,
-        text: stepResult.text,
-        reasoning: stepResult.reasoning,
-        sources: stepResult.sources,
-        files: stepResult.files,
-        toolCalls: stepResult.toolCalls,
-        toolResults: stepResult.toolResults
-      };
-      
-      await recordTranscriptStep(config, stepData);
-    }
+    onStepFinish: createOnStepFinishHandler(config)
   };
 
   // Use generateText instead of streamText for simpler handling

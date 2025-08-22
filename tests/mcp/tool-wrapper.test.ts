@@ -81,7 +81,7 @@ describe('MCPToolWrapper', () => {
 
       const result = await wrapper.validateBuildAndExecute(params, signal);
       
-      expect(result.success).toBe(true);
+      expect(result.error).toBeUndefined();
       expect(result.llmContent).toBe('File contents here');
       expect(mockManager.callTool).toHaveBeenCalledWith('filesystem', 'read_file', params);
     });
@@ -140,7 +140,7 @@ describe('MCPToolWrapper', () => {
 
       const result = await wrapper.validateBuildAndExecute(params, signal);
       
-      expect(result.success).toBe(true);
+      expect(result.error).toBeUndefined();
       expect(result.llmContent).toContain('Line 1');
       expect(result.llmContent).toContain('Line 2');
       expect(result.llmContent).toContain('[Image: image/png]');
@@ -155,6 +155,10 @@ describe('MCPToolWrapper', () => {
         globalName: 'mcp__test__void_tool',
         tool: {
           name: 'void_tool',
+          inputSchema: {
+            type: 'object' as const,
+            properties: {},
+          },
         },
       };
 
@@ -166,7 +170,7 @@ describe('MCPToolWrapper', () => {
 
       const result = await wrapper.validateBuildAndExecute(params, signal);
       
-      expect(result.success).toBe(true);
+      expect(result.error).toBeUndefined();
       expect(result.llmContent).toBe('Tool executed successfully (no output)');
     });
 
@@ -177,6 +181,10 @@ describe('MCPToolWrapper', () => {
         globalName: 'mcp__test__string_tool',
         tool: {
           name: 'string_tool',
+          inputSchema: {
+            type: 'object' as const,
+            properties: {},
+          },
         },
       };
 
@@ -188,7 +196,7 @@ describe('MCPToolWrapper', () => {
 
       const result = await wrapper.validateBuildAndExecute(params, signal);
       
-      expect(result.success).toBe(true);
+      expect(result.error).toBeUndefined();
       expect(result.llmContent).toBe('Simple string response');
     });
 
@@ -211,7 +219,7 @@ describe('MCPToolWrapper', () => {
 
       const result = await wrapper.validateBuildAndExecute(params, signal);
       
-      expect(result.success).toBe(true);
+      expect(result.error).toBeUndefined();
       expect(result.llmContent).toBe(JSON.stringify(responseObj, null, 2));
     });
   });
@@ -223,19 +231,37 @@ describe('MCPToolWrapper', () => {
           serverName: 'fs',
           toolName: 'read',
           globalName: 'mcp__fs__read',
-          tool: { name: 'read' },
+          tool: { 
+            name: 'read',
+            inputSchema: {
+              type: 'object' as const,
+              properties: {},
+            },
+          },
         }],
         ['mcp__fs__write', {
           serverName: 'fs',
           toolName: 'write',
           globalName: 'mcp__fs__write',
-          tool: { name: 'write' },
+          tool: { 
+            name: 'write',
+            inputSchema: {
+              type: 'object' as const,
+              properties: {},
+            },
+          },
         }],
         ['mcp__github__create', {
           serverName: 'github',
           toolName: 'create',
           globalName: 'mcp__github__create',
-          tool: { name: 'create' },
+          tool: { 
+            name: 'create',
+            inputSchema: {
+              type: 'object' as const,
+              properties: {},
+            },
+          },
         }],
       ]);
 

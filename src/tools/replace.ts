@@ -5,7 +5,7 @@
 
 import { promises as fs } from 'fs';
 import path from 'path';
-import { BaseTool, BaseToolInvocation, ToolResult, ToolKind, ToolLocation, ToolErrorType } from './types.js';
+import { BaseTool, BaseToolInvocation, ToolLocation } from './types.js';
 
 export interface ReplaceToolParams {
   /**
@@ -206,7 +206,6 @@ export class ReplaceTool extends BaseTool<ReplaceToolParams, ToolResult> {
       ReplaceTool.Name,
       'Replace',
       `Replaces all occurrences of a specified string in a file with a new string. This tool performs exact string matching and replacement.`,
-      ToolKind.Edit,
       {
         type: 'object',
         properties: {

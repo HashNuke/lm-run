@@ -3,7 +3,7 @@
  * Based on Gemini CLI web_fetch tool
  */
 
-import { BaseTool, BaseToolInvocation, ToolResult, ToolKind, ToolErrorType } from './types.js';
+import { BaseTool, BaseToolInvocation, ToolErrorType } from './types.js';
 
 export interface WebFetchToolParams {
   /**
@@ -224,7 +224,6 @@ export class WebFetchTool extends BaseTool<WebFetchToolParams, ToolResult> {
       WebFetchTool.Name,
       'WebFetch',
       `Fetches content from a specified URL and returns the text content. Supports HTML, plain text, JSON, and XML content. Binary content is not supported.`,
-      ToolKind.Fetch,
       {
         type: 'object',
         properties: {

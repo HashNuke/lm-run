@@ -5,7 +5,7 @@
 
 import { promises as fs } from 'fs';
 import path from 'path';
-import { BaseTool, BaseToolInvocation, ToolResult, ToolKind, ToolLocation, ToolErrorType } from './types.js';
+import { BaseTool, BaseToolInvocation, ToolLocation } from './types.js';
 
 export interface ReadManyFilesToolParams {
   /**
@@ -272,7 +272,7 @@ export class ReadManyFilesTool extends BaseTool<ReadManyFilesToolParams, ToolRes
       ReadManyFilesTool.Name,
       'ReadManyFiles',
       `Reads content from multiple files in a single operation. Useful for batch processing or when you need to analyze multiple related files together.`,
-      ToolKind.Read,
+      
       {
         type: 'object',
         properties: {

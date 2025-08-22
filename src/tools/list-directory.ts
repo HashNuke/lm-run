@@ -6,7 +6,8 @@
 import { promises as fs } from 'fs';
 import path from 'path';
 import { z } from 'zod';
-import { BaseTool, BaseToolInvocation, ToolResult, ToolKind, ToolLocation, ToolErrorType } from './types.js';
+import { BaseTool, BaseToolInvocation, ToolErrorType } from './types.js';
+import type { ToolResult, ToolLocation } from './types.js';
 
 export interface ListDirectoryToolParams {
   /**
@@ -238,7 +239,7 @@ export class ListDirectoryTool extends BaseTool<ListDirectoryToolParams, ToolRes
       ListDirectoryTool.Name,
       'ListDirectory',
       `Lists the contents of a specified directory. Supports both absolute and relative paths. Can optionally include hidden files and detailed information about each entry.`,
-      ToolKind.Read,
+      
       listDirectorySchema,
     );
   }

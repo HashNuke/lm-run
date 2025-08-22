@@ -3,8 +3,9 @@
  * Based on Gemini CLI google_web_search tool
  */
 
-import { BaseTool, BaseToolInvocation, ToolKind } from './types.js';
+import { BaseTool, BaseToolInvocation, ToolErrorType } from './types.js';
 import type { ToolResult } from './types.js';
+import { z } from 'zod';
 
 export interface GoogleWebSearchToolParams {
   /**
@@ -166,35 +167,16 @@ export class GoogleWebSearchTool extends BaseTool<GoogleWebSearchToolParams, Too
       GoogleWebSearchTool.Name,
       'GoogleWebSearch',
       `Performs a web search using Google and returns the top results with titles, URLs, and snippets. Note: This tool requires API configuration to function fully.`,
-      ToolKind.Fetch,
-      {
-        type: 'object',
-        properties: {
-          query: {
-            type: 'string',
-            description: 'The search query to execute.',
-          },
-          num_results: {
-            type: 'number',
-            description: 'Optional: Number of search results to return (default: 10, maximum: 20).',
-            minimum: 1,
-            maximum: 20,
-          },
-          region: {
-            type: 'string',
-            description: 'Optional: Region/country code for localized search (e.g., "us", "uk", "ca").',
-          },
-          language: {
-            type: 'string',
-            description: 'Optional: Language code for search results (e.g., "en", "es", "fr").',
-          },
-        },
-        required: ['query'],
-      },
+      z.object({
+        query: z.string().describe('The search query to execute.'),
+        num_results: z.number().min(1).max(20).optional().describe('Optional: Number of search results to return (default: 10, maximum: 20).'),
+        region: z.string().optional().describe('Optional: Region/country code for localized search (e.g., "us", "uk", "ca").'),
+        language: z.string().optional().describe('Optional: Language code for search results (e.g., "en", "es", "fr").'),
+      }),
     );
   }
 
-  protected override validateToolParams(params: GoogleWebSearchToolParams): string | null {
+  public override validateToolParams(params: GoogleWebSearchToolParams): string | null {
     if (!params.query || params.query.trim() === '') {
       return "The 'query' parameter must be non-empty.";
     }

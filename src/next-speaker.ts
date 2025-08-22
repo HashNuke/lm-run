@@ -4,7 +4,8 @@ import type { ModelMessage } from "ai";
 import type { SessionConfig } from "./types";
 import { logger } from "./logger";
 import { getModelForMode } from "./model-utils";
-import { createConfiguredRegistry, formatModelString } from "./provider-registry";
+import { createConfiguredRegistry } from "./provider-registry";
+import { formatModelString } from './model-utils';
 
 // Schema for the next speaker check response
 const NextSpeakerSchema = z.object({
@@ -25,10 +26,10 @@ Rules:
 Focus only on the last few messages to make your decision.`;
 
 export async function checkNextSpeaker(
-  messages: ModelMessage[], 
+  messages: ModelMessage[],
   config: SessionConfig
 ): Promise<NextSpeakerResponse | null> {
-  
+
   if (messages.length === 0) {
     return null;
   }
@@ -47,16 +48,16 @@ export async function checkNextSpeaker(
   const recentMessages = messages.slice(-3);
   const hasRecentToolResult = recentMessages.some(msg => msg.role === 'tool');
   const lastAssistantMessage = [...messages].reverse().find(msg => msg.role === 'assistant');
-  
+
   // If we have a tool result and the last assistant message was just tool calls (no text)
   if (hasRecentToolResult && lastAssistantMessage) {
-    const hasOnlyToolCalls = typeof lastAssistantMessage.content === 'string' 
-      ? false 
-      : Array.isArray(lastAssistantMessage.content) && 
-        lastAssistantMessage.content.every(c => 
+    const hasOnlyToolCalls = typeof lastAssistantMessage.content === 'string'
+      ? false
+      : Array.isArray(lastAssistantMessage.content) &&
+        lastAssistantMessage.content.every(c =>
           typeof c === 'object' && 'type' in c && c.type === 'tool-call'
         );
-    
+
     if (hasOnlyToolCalls) {
       logger.info('Last assistant message only had tool calls, model should interpret results');
       return {
@@ -72,13 +73,13 @@ export async function checkNextSpeaker(
     const registry = await createConfiguredRegistry(liteModelConfig.provider, config.providerConfig);
     const modelString = formatModelString(liteModelConfig.provider, liteModelConfig.model);
     const liteModel = registry.languageModel(modelString as any);
-    
+
     logger.info('Using generateObject to determine next speaker', {
       provider: liteModelConfig.provider,
       model: liteModelConfig.model,
       modelString
     });
-    
+
     const result = await generateObject({
       model: liteModel,
       schema: NextSpeakerSchema,
@@ -90,21 +91,21 @@ export async function checkNextSpeaker(
         }
       ]
     });
-    
+
     logger.info('Next speaker check result', {
       reasoning: result.object.reasoning,
       next_speaker: result.object.next_speaker,
       usage: result.usage
     });
-    
+
     return result.object;
-    
+
   } catch (error: any) {
     logger.error('Error in checkNextSpeaker', {
       error: error.message,
       stack: error.stack
     });
-    
+
     // Fallback: if there's an error, return null to use default behavior
     return null;
   }

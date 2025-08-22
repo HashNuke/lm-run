@@ -6,7 +6,7 @@
 import { promises as fs } from 'fs';
 import path from 'path';
 import { z } from 'zod';
-import { BaseTool, BaseToolInvocation, ToolResult, ToolKind, ToolLocation, ToolErrorType } from './types.js';
+import { BaseTool, BaseToolInvocation, ToolLocation } from './types.js';
 
 export interface ReadFileToolParams {
   /**
@@ -169,7 +169,7 @@ export class ReadFileTool extends BaseTool<ReadFileToolParams, ToolResult> {
       ReadFileTool.Name,
       'ReadFile',
       `Reads and returns the content of a specified file. Supports both absolute and relative paths. If the file is large, the content will be truncated. The tool's response will clearly indicate if truncation has occurred and will provide details on how to read more of the file using the 'offset' and 'limit' parameters. Handles text files only.`,
-      ToolKind.Read,
+      
       readFileSchema,  // Use Zod schema directly
     );
   }

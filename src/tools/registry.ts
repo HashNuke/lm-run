@@ -4,7 +4,7 @@
 
 import { tool } from 'ai';
 import { z } from 'zod';
-import { AnyTool, ToolKind } from './types.js';
+import { AnyTool } from './types.js';
 import type { MCPToolInfo, ToolValidationResult } from '../mcp/types.js';
 import { isMCPTool, parseMCPToolName } from '../mcp/types.js';
 import { MCPClientManager } from '../mcp/client-manager.js';
@@ -37,13 +37,6 @@ export class ToolRegistry {
    */
   getAllTools(): AnyTool[] {
     return [...Array.from(this.tools.values()), ...Array.from(this.mcpTools.values())];
-  }
-
-  /**
-   * Get tools by kind
-   */
-  getToolsByKind(kind: ToolKind): AnyTool[] {
-    return this.getAllTools().filter(tool => tool.kind === kind);
   }
 
   /**
@@ -391,19 +384,11 @@ export class ToolRegistry {
    */
   getStats(): {
     total: number;
-    byKind: Record<string, number>;
     allowed: number;
     denied: number;
   } {
-    const byKind: Record<string, number> = {};
-
-    this.getAllTools().forEach(tool => {
-      byKind[tool.kind] = (byKind[tool.kind] || 0) + 1;
-    });
-
     return {
       total: this.tools.size + this.mcpTools.size,
-      byKind,
       allowed: this.allowedTools.size,
       denied: this.deniedTools.size,
     };

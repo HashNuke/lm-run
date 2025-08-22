@@ -104,7 +104,7 @@ describe('MCP Tools Integration', () => {
 
       // Check stats
       const stats = toolRegistry.getStats();
-      expect(stats.byKind['mcp']).toBe(2);
+      expect(stats.total).toBe(12); // 10 built-in tools + 2 MCP tools
 
       // Unregister tools
       toolRegistry.unregisterMCPTools('test');

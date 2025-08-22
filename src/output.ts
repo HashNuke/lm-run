@@ -8,14 +8,14 @@ export class UserOutputHandler implements OutputHandler {
   publishOutput(message: any): void {
     // For user mode, we format the message nicely
     if (typeof message === 'string') {
-      console.log(`\n${message}`);
+      console.log(`${message}`);
     } else if (message.text) {
-      console.log(`\n${message.text}`);
+      console.log(`${message.text}`);
     } else if (message.content) {
-      console.log(`\n${message.content}`);
+      console.log(`${message.content}`);
     } else {
       // Fallback for other message types
-      console.log(`\n${JSON.stringify(message, null, 2)}`);
+      console.log(`${JSON.stringify(message, null, 2)}`);
     }
   }
 
@@ -36,7 +36,7 @@ export class StreamOutputHandler implements OutputHandler {
       timestamp: new Date().toISOString(),
       message: typeof message === 'string' ? message : message,
     };
-    
+
     // Write JSON line to stdout
     process.stdout.write(JSON.stringify(output) + '\n');
   }

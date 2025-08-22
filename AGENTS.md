@@ -23,6 +23,9 @@ Whenever we support/implement a new provider, we should add a short note in docs
 - For automated-tests, follow docs here - https://ai-sdk.dev/docs/ai-sdk-core/testing
 - Use mock language model when necessary - https://github.com/vercel/ai/blob/v5/packages/provider/src/language-model/v2/language-model-v2.ts
 
+# Tool schemas
+
+For tools defined in src/tools, the tool schemas should be Zod schemas. Not JSON schemas.
 
 # References:
 

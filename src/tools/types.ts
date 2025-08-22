@@ -102,10 +102,6 @@ export interface ToolBuilder<TParams extends object, TResult extends ToolResult>
    */
   description: string;
 
-  /**
-   * The kind of tool for categorization and permissions.
-   */
-  kind: ToolKind;
 
   /**
    * JSON Schema for tool parameters.
@@ -135,7 +131,6 @@ export abstract class BaseTool<TParams extends object, TResult extends ToolResul
     readonly name: string,
     readonly displayName: string,
     readonly description: string,
-    readonly kind: ToolKind,
     readonly schema: ToolSchema,
     readonly isOutputMarkdown: boolean = true,
     readonly canUpdateOutput: boolean = false,
@@ -206,17 +201,6 @@ export abstract class BaseTool<TParams extends object, TResult extends ToolResul
   protected abstract buildInvocation(params: TParams): ToolInvocation<TParams, TResult>;
 }
 
-export enum ToolKind {
-  Read = 'read',
-  Edit = 'edit',
-  Delete = 'delete',
-  Move = 'move',
-  Search = 'search',
-  Execute = 'execute',
-  Think = 'think',
-  Fetch = 'fetch',
-  Other = 'other',
-}
 
 export interface ToolLocation {
   path: string;

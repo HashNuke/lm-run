@@ -38,27 +38,22 @@ describe('Debug Commands', () => {
       expect(allowedTools).toHaveLength(tools.length);
     });
 
-    it('should group tools by kind', () => {
+    it('should have various types of tools available', () => {
       toolRegistry.setYoloMode(true);
 
       const tools = toolRegistry.getAllTools();
-      const toolsByKind = new Map<string, typeof tools>();
+      const toolNames = tools.map(t => t.name);
 
-      for (const tool of tools) {
-        if (!toolsByKind.has(tool.kind)) {
-          toolsByKind.set(tool.kind, []);
-        }
-        toolsByKind.get(tool.kind)!.push(tool);
-      }
+      // Should have read and write tools available
+      expect(toolNames).toContain('read_file');
+      expect(toolNames).toContain('write_file');
 
-      // Should have at least read and edit kinds
-      expect(toolsByKind.has('read')).toBe(true);
-      expect(toolsByKind.has('edit')).toBe(true);
+      // Should have other core tools
+      expect(toolNames.some(name => name.includes('replace'))).toBe(true);
+      expect(toolNames.some(name => name.includes('glob') || name.includes('search'))).toBe(true);
 
-      // Each kind should have at least one tool
-      for (const [kind, kindTools] of toolsByKind) {
-        expect(kindTools.length).toBeGreaterThan(0);
-      }
+      // Should have at least a few tools
+      expect(tools.length).toBeGreaterThan(3);
     });
   });
 

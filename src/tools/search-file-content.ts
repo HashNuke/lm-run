@@ -5,7 +5,7 @@
 
 import { promises as fs } from 'fs';
 import path from 'path';
-import { BaseTool, BaseToolInvocation, ToolResult, ToolKind, ToolErrorType } from './types.js';
+import { BaseTool, BaseToolInvocation, ToolErrorType } from './types.js';
 
 export interface SearchFileContentToolParams {
   /**
@@ -265,7 +265,7 @@ export class SearchFileContentTool extends BaseTool<SearchFileContentToolParams,
       SearchFileContentTool.Name,
       'SearchFileContent',
       `Searches for a pattern (regex or plain text) within the content of files in a directory tree. Returns matching lines with file names and line numbers.`,
-      ToolKind.Search,
+      
       {
         type: 'object',
         properties: {

@@ -4,9 +4,10 @@
  */
 
 import { promises as fs } from 'fs';
-import path from 'path';
+import * as path from 'path';
 import { z } from 'zod';
-import { BaseTool, BaseToolInvocation, ToolResult, ToolKind, ToolErrorType } from './types.js';
+import { BaseTool, BaseToolInvocation, ToolErrorType } from './types.js';
+import type { ToolResult } from './types.js';
 
 export interface GlobToolParams {
   /**
@@ -227,31 +228,15 @@ export class GlobTool extends BaseTool<GlobToolParams, ToolResult> {
       GlobTool.Name,
       'Glob',
       `Finds files and directories that match a glob pattern. Supports wildcards like *, **, ?, and character classes [abc].`,
-      ToolKind.Search,
-      {
-        type: 'object',
-        properties: {
-          pattern: {
-            type: 'string',
-            description: 'Glob pattern to match files and directories. Examples: "*.js" (all JS files), "**/*.ts" (all TS files recursively), "src/**/test*.js" (test files in src tree).',
-          },
-          directory: {
-            type: 'string',
-            description: 'Optional: Directory to search in. If not specified, searches in the current directory.',
-          },
-          max_results: {
-            type: 'number',
-            description: 'Optional: Maximum number of matches to return (default: 1000).',
-            minimum: 1,
-            maximum: 5000,
-          },
-        },
-        required: ['pattern'],
-      },
+      z.object({
+        pattern: z.string().describe('Glob pattern to match files and directories. Examples: "*.js" (all JS files), "**/*.ts" (all TS files recursively), "src/**/test*.js" (test files in src tree).'),
+        directory: z.string().optional().describe('Optional: Directory to search in. If not specified, searches in the current directory.'),
+        max_results: z.number().min(1).max(5000).optional().describe('Optional: Maximum number of matches to return (default: 1000).'),
+      }),
     );
   }
 
-  protected override validateToolParams(params: GlobToolParams): string | null {
+  public override validateToolParams(params: GlobToolParams): string | null {
     if (!params.pattern || params.pattern.trim() === '') {
       return "The 'pattern' parameter must be non-empty.";
     }

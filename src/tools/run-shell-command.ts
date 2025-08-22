@@ -5,7 +5,7 @@
 
 import { spawn } from 'child_process';
 import path from 'path';
-import { BaseTool, BaseToolInvocation, ToolResult, ToolKind, ToolErrorType, ToolCallConfirmationDetails, ToolConfirmationOutcome } from './types.js';
+import { BaseTool, BaseToolInvocation, ToolErrorType, ToolCallConfirmationDetails, ToolConfirmationOutcome } from './types.js';
 
 export interface RunShellCommandToolParams {
   /**
@@ -236,7 +236,7 @@ export class RunShellCommandTool extends BaseTool<RunShellCommandToolParams, Too
       process.platform === 'win32'
         ? `Executes a given shell command as 'cmd.exe /c <command>'. Command can start background processes using 'start /b'.`
         : `Executes a given shell command as 'bash -c <command>'. Command can start background processes using '&'. Command is executed as a subprocess.`,
-      ToolKind.Execute,
+      
       {
         type: 'object',
         properties: {

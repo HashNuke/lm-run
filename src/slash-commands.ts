@@ -10,6 +10,18 @@ export interface SlashCommandResult {
 export function handleSlashCommand(input: string): SlashCommandResult {
   const trimmed = input.trim();
 
+  // Check for help command
+  if (trimmed === '/help' || trimmed === 'help') {
+    return {
+      handled: true,
+      response: `Available commands:
+  lm-run:tools         - List all available tools
+  lm-run:tool <name>   - Show details for a specific tool
+  /help               - Show this help message
+  /exit               - Exit the application`
+    };
+  }
+
   // Check for special commands
   if (trimmed === 'lm-run:tools') {
     const tools = toolRegistry.getAllTools();
@@ -24,7 +36,7 @@ export function handleSlashCommand(input: string): SlashCommandResult {
   }
 
   if (trimmed.startsWith('lm-run:tool ')) {
-    const toolName = trimmed.substring('llm-run:tool '.length).trim();
+    const toolName = trimmed.substring('lm-run:tool '.length).trim();
 
     if (!toolName) {
       return {

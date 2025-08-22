@@ -6,7 +6,7 @@
 import { promises as fs } from 'fs';
 import path from 'path';
 import { z } from 'zod';
-import { BaseTool, BaseToolInvocation, ToolResult, ToolKind, ToolLocation, ToolErrorType } from './types.js';
+import { BaseTool, BaseToolInvocation, ToolLocation } from './types.js';
 
 export interface WriteFileToolParams {
   /**
@@ -126,7 +126,6 @@ export class WriteFileTool extends BaseTool<WriteFileToolParams, ToolResult> {
       WriteFileTool.Name,
       'WriteFile',
       `Writes content to a specified file. If the file exists, it will be overwritten. If the file doesn't exist, it will be created along with any necessary parent directories.`,
-      ToolKind.Edit,
       writeFileSchema,
     );
   }

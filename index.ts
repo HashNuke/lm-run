@@ -198,7 +198,7 @@ async function main() {
       const prompt = promptFlag || positionals.join(' ');
       if (!prompt) {
         console.error("Error: --run mode requires a prompt");
-        console.error("Usage: llm-run --run -p \"prompt\" or llm-run --run <prompt>");
+        console.error("Usage: lm-run --run -p \"prompt\" or lm-run --run <prompt>");
         showHelp();
         process.exit(1);
       }

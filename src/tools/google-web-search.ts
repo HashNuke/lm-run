@@ -3,7 +3,8 @@
  * Based on Gemini CLI google_web_search tool
  */
 
-import { BaseTool, BaseToolInvocation, ToolResult, ToolKind, ToolErrorType } from './types.js';
+import { BaseTool, BaseToolInvocation, ToolKind } from './types.js';
+import type { ToolResult } from './types.js';
 
 export interface GoogleWebSearchToolParams {
   /**

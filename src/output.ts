@@ -1,4 +1,4 @@
-import { OutputHandler } from "./types";
+import type { OutputHandler } from "./types";
 
 /**
  * UserOutputHandler - Formatted output for interactive user

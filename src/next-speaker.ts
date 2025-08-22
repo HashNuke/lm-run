@@ -71,7 +71,7 @@ export async function checkNextSpeaker(
     const liteModelConfig = getModelForMode(config.models, 'lite');
     const registry = await createConfiguredRegistry(liteModelConfig.provider, config.providerConfig);
     const modelString = formatModelString(liteModelConfig.provider, liteModelConfig.model);
-    const liteModel = registry.languageModel(modelString);
+    const liteModel = registry.languageModel(modelString as any);
     
     logger.info('Using generateObject to determine next speaker', {
       provider: liteModelConfig.provider,

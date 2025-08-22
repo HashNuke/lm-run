@@ -1,4 +1,4 @@
-import { Logger, ILogObj } from 'tslog';
+import { Logger, type ILogObj } from 'tslog';
 import * as fs from 'fs';
 import * as path from 'path';
 import { globalConfigDir } from './config';
@@ -42,7 +42,7 @@ export function createLogger(config: LoggerConfig = {}): Logger<ILogObj> {
     logger.attachTransport((logObj) => {
       const { msg, _meta, ...args } = logObj;
       const argsStr = Object.keys(args).length > 0 ? ` ${JSON.stringify(args)}` : '';
-      console.log(`[${_meta.logLevelName}] ${msg}${argsStr}`);
+      console.log(`[${_meta?.logLevelName}] ${msg}${argsStr}`);
     });
   }
 

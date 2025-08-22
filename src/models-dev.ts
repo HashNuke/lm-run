@@ -7,6 +7,7 @@ interface ProviderInfo {
   npm?: string;
   env?: string[];
   models?: Record<string, any>;
+  doc?: string;
 }
 
 interface ModelsDevAPI {
@@ -211,19 +212,19 @@ export async function getFormattedProvidersList(): Promise<string> {
     
     output += `${provider}\n`;
     
-    if (info.npm) {
+    if (info?.npm) {
       output += ` npm: ${info.npm}\n`;
     } else {
       output += ` npm: (not available)\n`;
     }
     
-    if (info.env && info.env.length > 0) {
+    if (info?.env && info.env.length > 0) {
       output += ` env: ${info.env.join(',')}\n`;
     } else {
       output += ` env: (none required)\n`;
     }
     
-    if (info.doc) {
+    if (info?.doc) {
       output += ` doc: ${info.doc}\n`;
     } else {
       output += ` doc: (no documentation link)\n`;

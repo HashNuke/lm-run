@@ -35,7 +35,10 @@ const mockFetch = mock(() => {
       }
     })
   });
-});
+}) as any;
+
+// Add preconnect method to satisfy fetch type
+mockFetch.preconnect = () => {};
 
 global.fetch = mockFetch;
 

@@ -1,5 +1,5 @@
 import * as readline from "readline/promises";
-import { InputHandler } from "./types";
+import type { InputHandler } from "./types";
 
 /**
  * UserInputHandler - Interactive input from user via stdin
@@ -62,7 +62,7 @@ export class StreamInputHandler implements InputHandler {
         const lines = this.buffer.split('\n');
         
         for (let i = 0; i < lines.length - 1; i++) {
-          const line = lines[i].trim();
+          const line = lines[i]?.trim();
           if (line) {
             try {
               const parsed = JSON.parse(line);

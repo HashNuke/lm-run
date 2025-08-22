@@ -48,7 +48,7 @@ export async function runSession(config: SessionConfig): Promise<void> {
       
       logger.info('Executing run command', inputPayload);
       
-      if (config.sessionType !== 'stream') {
+      if (config.sessionType === 'run') {
         outputHandler.publishOutput("\nINPUT: " + JSON.stringify(inputPayload, null, 2));
         outputHandler.publishOutput("");
       }
@@ -59,7 +59,7 @@ export async function runSession(config: SessionConfig): Promise<void> {
       // Output the final response
       if (responseMessages && responseMessages.length > 0) {
         const lastMessage = responseMessages[responseMessages.length - 1];
-        if (lastMessage.role === 'assistant') {
+        if (lastMessage?.role === 'assistant') {
           outputHandler.publishOutput(lastMessage.content);
         }
       }
@@ -143,7 +143,7 @@ export async function runSession(config: SessionConfig): Promise<void> {
           messages.push(...responseMessages);
           
           const lastMessage = responseMessages[responseMessages.length - 1];
-          if (lastMessage.role === 'assistant') {
+          if (lastMessage?.role === 'assistant') {
             // Record assistant output in transcript
             await recordTranscriptOutput(config, lastMessage.content);
             outputHandler.publishOutput(lastMessage.content);

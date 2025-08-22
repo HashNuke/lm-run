@@ -1,13 +1,13 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
+import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
-import { Tool } from '@modelcontextprotocol/sdk/types.js';
+import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import {
-  MCPServerConfig,
+  type MCPServerConfig,
   MCPServerStatus,
-  MCPToolInfo,
-  MCPTransportType,
+  type MCPToolInfo,
+  type MCPTransportType,
   formatMCPToolName
 } from './types.js';
 import { logger } from '../logger.js';
@@ -168,10 +168,9 @@ export class MCPClient {
     });
 
     return new StdioClientTransport({
-      stdin: childProcess.stdin!,
       stdout: childProcess.stdout!,
       stderr: childProcess.stderr!,
-    });
+    } as any);
   }
 
   /**
@@ -182,9 +181,7 @@ export class MCPClient {
       throw new Error('SSE transport requires url');
     }
 
-    return new SSEClientTransport(new URL(this.config.url), {
-      headers: this.config.headers,
-    });
+    return new SSEClientTransport(new URL(this.config.url));
   }
 
   /**

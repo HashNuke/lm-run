@@ -45,7 +45,7 @@ export function handleSlashCommand(input: string): SlashCommandResult {
 
     logger.info('Showing tool info', { toolName });
 
-    const schema = tool.inputSchema;
+    const schema = tool.schema;
     const description = tool.description || 'No description available';
 
     return {

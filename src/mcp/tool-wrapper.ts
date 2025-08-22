@@ -1,5 +1,6 @@
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
-import type { AnyTool, ToolExecutionResult } from '../tools/types.js';
+import type { AnyTool, ToolResult } from '../tools/types.js';
+import { ToolKind } from '../tools/types.js';
 import type { MCPToolInfo } from './types.js';
 import { parseMCPToolName } from './types.js';
 import { MCPClientManager } from './client-manager.js';
@@ -10,16 +11,24 @@ import { logger } from '../logger.js';
  */
 export class MCPToolWrapper implements AnyTool {
   public readonly name: string;
+  public readonly displayName: string;
   public readonly description: string;
   public readonly schema: any;
-  public readonly kind = 'mcp';
+  public readonly kind: ToolKind = ToolKind.Other;
+  public readonly isOutputMarkdown: boolean = true;
+  public readonly canUpdateOutput: boolean = false;
 
   constructor(
     private readonly toolInfo: MCPToolInfo
   ) {
     this.name = toolInfo.globalName;
+    this.displayName = toolInfo.toolName;
     this.description = toolInfo.tool.description || `MCP tool: ${toolInfo.toolName}`;
     this.schema = toolInfo.tool.inputSchema || { type: 'object', properties: {} };
+  }
+
+  build(params: any): never {
+    throw new Error('MCP tools should use validateBuildAndExecute directly');
   }
 
   /**
@@ -28,7 +37,7 @@ export class MCPToolWrapper implements AnyTool {
   async validateBuildAndExecute(
     params: any,
     signal: AbortSignal
-  ): Promise<ToolExecutionResult> {
+  ): Promise<ToolResult> {
     try {
       // Parse the MCP tool name to get server and tool names
       const parsed = parseMCPToolName(this.name);
@@ -52,19 +61,18 @@ export class MCPToolWrapper implements AnyTool {
       logger.debug(`MCP tool ${this.name} executed successfully`, { result });
 
       return {
-        success: true,
         llmContent: result,
+        returnDisplay: result,
       };
     } catch (error: any) {
       logger.error(`Failed to execute MCP tool ${this.name}`, { error: error.message });
       
       return {
-        success: false,
+        llmContent: `Error executing MCP tool: ${error.message}`,
+        returnDisplay: error.message || 'Unknown error',
         error: {
           message: error.message || 'Unknown error',
-          code: 'MCP_TOOL_ERROR',
         },
-        llmContent: `Error executing MCP tool: ${error.message}`,
       };
     }
   }

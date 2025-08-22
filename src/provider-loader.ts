@@ -33,7 +33,8 @@ export async function loadProvider(providerName: string): Promise<any> {
     
     // Fallback: try common export patterns
     if (!provider) {
-      provider = module.default || module[Object.keys(module)[0]];
+      const moduleKeys = Object.keys(module);
+      provider = module.default || (moduleKeys.length > 0 ? module[moduleKeys[0]!] : undefined);
     }
 
     if (!provider) {

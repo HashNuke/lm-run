@@ -1,4 +1,4 @@
-import { InputHandler, OutputHandler } from "./types";
+import type { InputHandler, OutputHandler } from "./types";
 import type { SessionType } from "./types";
 import { UserInputHandler, StreamInputHandler, NullInputHandler } from "./input";
 import { UserOutputHandler, StreamOutputHandler, StdOutHandler } from "./output";

@@ -138,7 +138,7 @@ export async function setup(config: SessionConfig, outputHandler: any) {
   try {
     const registry = await createConfiguredRegistry(workModel.provider, config.providerConfig);
     const modelString = formatModelString(workModel.provider, workModel.model);
-    model = registry.languageModel(modelString);
+    model = registry.languageModel(modelString as any);
     logger.info('Provider initialized successfully', { provider: workModel.provider, model: workModel.model, modelString });
   } catch (error: any) {
     logger.error('Failed to initialize provider', { error: error.message });

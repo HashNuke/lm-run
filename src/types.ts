@@ -23,6 +23,7 @@ export interface ProviderConfig {
 export interface ModelConfig {
   provider: string;
   model: string;
+  config?: Record<string, any>; // Provider-specific configuration
 }
 
 // Model mode types

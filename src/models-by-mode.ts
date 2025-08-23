@@ -1,5 +1,5 @@
 import { customProvider } from 'ai';
-import type { ModelsConfig } from "./types";
+import type { ModelsConfig, ModelConfig } from "./types";
 import { loadProvider } from './provider-loader';
 import { logger } from './logger';
 
@@ -26,12 +26,12 @@ export async function initializeModelsByMode(
     }
   }
 
-  // Get unique providers needed
+  // Get unique providers needed (excluding openai-compatible which is handled separately)
   const uniqueProviders = new Set([
     models.lite.provider,
     models.work.provider,
     models.think.provider
-  ]);
+  ].filter(provider => provider !== 'openai-compatible'));
 
   // Load all required providers
   const providers: Record<string, any> = {};
@@ -49,12 +49,22 @@ export async function initializeModelsByMode(
   });
 
   // Create custom provider with mode-based language models
-  modelsByMode = customProvider({
-    languageModels: {
-      lite: providers[models.lite.provider](models.lite.model),
-      work: providers[models.work.provider](models.work.model),
-      think: providers[models.think.provider](models.think.model)
+  const languageModels: Record<string, any> = {};
+  
+  for (const [mode, modelConfig] of Object.entries(models) as [keyof ModelsConfig, ModelConfig][]) {
+    if (modelConfig.provider === 'openai-compatible') {
+      // Special handling for openai-compatible providers
+      const { createOpenAICompatible } = await import('@ai-sdk/openai-compatible');
+      const compatProvider = createOpenAICompatible(modelConfig.config || {});
+      languageModels[mode] = compatProvider(modelConfig.model);
+    } else {
+      // Standard provider handling
+      languageModels[mode] = providers[modelConfig.provider](modelConfig.model);
     }
+  }
+
+  modelsByMode = customProvider({
+    languageModels
   });
 
   logger.info('Models-by-mode provider initialized successfully');

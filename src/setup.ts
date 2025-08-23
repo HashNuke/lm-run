@@ -1,6 +1,6 @@
 import { initializeModelsByMode, getModelsByMode } from "./models-by-mode";
 import type { ProviderConfig } from "./types";
-import { initializeTools, toolRegistry, setToolPermissions } from "./tools/index.js";
+import { initializeTools, toolRegistry } from "./tools/index.js";
 import type { SessionConfig } from "./types";
 import { logger } from "./logger";
 import { MCPClientManager } from "./mcp/client-manager.js";
@@ -89,11 +89,17 @@ export async function setup(config: SessionConfig, outputHandler: any) {
   }
 
   // Set tool permissions
-  setToolPermissions({
-    yolo: config.yolo,
-    allow: config.allowedTools,
-    deny: config.denyedTools,
-  });
+  if (config.yolo) {
+    toolRegistry.setYoloMode(true);
+  } else {
+    toolRegistry.setYoloMode(false);
+    if (config.allowedTools) {
+      toolRegistry.setAllowedTools(config.allowedTools);
+    }
+    if (config.denyedTools) {
+      config.denyedTools.forEach(tool => toolRegistry.denyTool(tool));
+    }
+  }
 
   // Log tool information (always log to file, only show to user in appropriate modes)
   const toolStats = toolRegistry.getStats();
@@ -131,8 +137,8 @@ export async function setup(config: SessionConfig, outputHandler: any) {
     await initializeModelsByMode(config.models, config.providerConfig);
     const modelsByMode = getModelsByMode();
     model = modelsByMode.languageModel('work');
-    logger.info('Models-by-mode provider initialized successfully', { 
-      models: config.models 
+    logger.info('Models-by-mode provider initialized successfully', {
+      models: config.models
     });
   } catch (error: any) {
     logger.error('Failed to initialize models-by-mode provider', { error: error.message });

@@ -60,7 +60,7 @@ export async function executeTurn(model: any, messages: any[], config: SessionCo
   };
 
   if (hasAllowedTools) {
-    generateConfig.tools = toolRegistry.getAISDKToolSchemas();
+    generateConfig.tools = toolRegistry.getAvailableTools();
   }
 
   const workModel = getModelForMode(config.models, 'work');

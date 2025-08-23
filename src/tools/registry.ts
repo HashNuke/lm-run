@@ -2,9 +2,6 @@
  * Tool registry for managing available tools in lm-run
  */
 
-import { tool } from 'ai';
-import { z } from 'zod';
-import type { AnyTool } from './types.js';
 import type { MCPToolInfo, ToolValidationResult } from '../mcp/types.js';
 import { isMCPTool, parseMCPToolName } from '../mcp/types.js';
 import { MCPClientManager } from '../mcp/client-manager.js';
@@ -12,8 +9,8 @@ import { createMCPToolWrappers } from '../mcp/tool-wrapper.js';
 import { logger } from '../logger.js';
 
 export class ToolRegistry {
-  private tools = new Map<string, AnyTool>();
-  private mcpTools = new Map<string, AnyTool>();
+  private tools = new Map<string, any>(); // AI SDK tools
+  private mcpTools = new Map<string, any>(); // MCP tools (also AI SDK format)
   private allowedTools = new Set<string>();
   private deniedTools = new Set<string>();
   private yoloMode = false;
@@ -21,37 +18,22 @@ export class ToolRegistry {
   /**
    * Register a tool in the registry
    */
-  register(tool: AnyTool): void {
-    this.tools.set(tool.name, tool);
+  register(name: string, tool: any): void {
+    this.tools.set(name, tool);
   }
 
   /**
    * Get a tool by name
    */
-  getTool(name: string): AnyTool | undefined {
+  getTool(name: string): any {
     return this.tools.get(name) || this.mcpTools.get(name);
-  }
-
-  /**
-   * Get a hint string for a tool with given parameters
-   */
-  getToolHint(toolName: string, params: any): string {
-    const tool = this.getTool(toolName);
-    if (!tool || !tool.getHint) {
-      return '';
-    }
-    try {
-      return tool.getHint(params);
-    } catch (error) {
-      return '';
-    }
   }
 
   /**
    * Get all registered tools
    */
-  getAllTools(): AnyTool[] {
-    return [...Array.from(this.tools.values()), ...Array.from(this.mcpTools.values())];
+  getAllTools(): string[] {
+    return [...this.tools.keys(), ...this.mcpTools.keys()];
   }
 
   /**
@@ -97,161 +79,6 @@ export class ToolRegistry {
    */
   isYoloMode(): boolean {
     return this.yoloMode;
-  }
-
-  /**
-   * Get tool schemas for LLM function calling
-   */
-  getToolSchemas(): Array<{
-    name: string;
-    description: string;
-    parameters: any;
-  }> {
-    return this.getAllTools().map(tool => ({
-      name: tool.name,
-      description: tool.description,
-      parameters: tool.schema,
-    }));
-  }
-
-  /**
-   * Execute a tool by name with parameters
-   */
-  async executeTool(
-    toolName: string,
-    params: any,
-    signal: AbortSignal = new AbortController().signal
-  ) {
-    const tool = this.getTool(toolName);
-
-    if (!tool) {
-      throw new Error(`Tool '${toolName}' not found`);
-    }
-
-    if (!this.isToolAllowed(toolName)) {
-      throw new Error(`Tool '${toolName}' is not allowed to execute`);
-    }
-
-    return await tool.validateBuildAndExecute(params, signal);
-  }
-
-  /**
-   * Get tool schemas formatted for AI SDK using the tool() helper function
-   */
-  getAISDKToolSchemas(): Record<string, any> {
-    const result: Record<string, any> = {};
-
-    this.getAllTools().forEach(toolDef => {
-      if (this.isToolAllowed(toolDef.name)) {
-        // Convert schema to Zod if it's not already
-        const zodSchema = this.ensureZodSchema(toolDef.schema);
-
-        result[toolDef.name] = tool({
-          description: toolDef.description,
-          inputSchema: zodSchema,
-          execute: async (params: any) => {
-            const result = await this.executeTool(toolDef.name, params);
-
-            if (result.error) {
-              throw new Error(result.error.message);
-            }
-
-            return result.llmContent;
-          }
-        });
-      }
-    });
-
-    return result;
-  }
-
-  /**
-   * Ensure the schema is a Zod schema, convert from JSON schema if needed
-   */
-  private ensureZodSchema(schema: any): z.ZodTypeAny {
-    // If it's already a Zod schema, return as-is
-    if (schema && typeof schema === 'object' && '_def' in schema) {
-      return schema;
-    }
-
-    // Convert JSON schema to Zod schema
-    return this.jsonSchemaToZod(schema);
-  }
-
-  /**
-   * Convert JSON schema to Zod schema for AI SDK compatibility
-   */
-  private jsonSchemaToZod(schema: any): z.ZodTypeAny {
-    if (schema.type !== 'object') {
-      throw new Error('Only object schemas are supported');
-    }
-
-    const shape: Record<string, z.ZodTypeAny> = {};
-
-    for (const [key, prop] of Object.entries(schema.properties || {})) {
-      const property = prop as any;
-      let zodType: z.ZodTypeAny;
-
-      switch (property.type) {
-        case 'string':
-          zodType = z.string();
-          break;
-        case 'number':
-          zodType = z.number();
-          break;
-        case 'boolean':
-          zodType = z.boolean();
-          break;
-        case 'array':
-          if (property.items?.type === 'string') {
-            zodType = z.array(z.string());
-          } else {
-            zodType = z.array(z.unknown());
-          }
-          break;
-        default:
-          zodType = z.unknown();
-      }
-
-      // Add description if available
-      if (property.description) {
-        zodType = zodType.describe(property.description);
-      }
-
-      // Add constraints if available
-      if (property.minimum !== undefined && zodType instanceof z.ZodNumber) {
-        zodType = zodType.min(property.minimum);
-      }
-      if (property.maximum !== undefined && zodType instanceof z.ZodNumber) {
-        zodType = zodType.max(property.maximum);
-      }
-
-      // Make optional if not in required array
-      if (!schema.required || !schema.required.includes(key)) {
-        zodType = zodType.optional();
-      }
-
-      shape[key] = zodType;
-    }
-
-    return z.object(shape);
-  }
-
-  /**
-   * Get allowed tool schemas for LLM function calling
-   */
-  getAllowedToolSchemas(): Array<{
-    name: string;
-    description: string;
-    parameters: any;
-  }> {
-    return this.getAllTools()
-      .filter(tool => this.isToolAllowed(tool.name))
-      .map(tool => ({
-        name: tool.name,
-        description: tool.description,
-        parameters: tool.schema,
-      }));
   }
 
   /**
@@ -308,7 +135,7 @@ export class ToolRegistry {
   /**
    * Get all MCP tools
    */
-  getMCPTools(): Map<string, AnyTool> {
+  getMCPTools(): Map<string, any> {
     return new Map(this.mcpTools);
   }
 
@@ -395,6 +222,29 @@ export class ToolRegistry {
   }
 
   /**
+   * Get available tools as a dictionary of functions with their original signatures
+   */
+  getAvailableTools(): Record<string, any> {
+    const result: Record<string, any> = {};
+
+    // Add built-in tools that are allowed
+    for (const [name, tool] of this.tools) {
+      if (this.isToolAllowed(name)) {
+        result[name] = tool;
+      }
+    }
+
+    // Add MCP tools that are allowed
+    for (const [name, tool] of this.mcpTools) {
+      if (this.isToolAllowed(name)) {
+        result[name] = tool;
+      }
+    }
+
+    return result;
+  }
+
+  /**
    * Get statistics about registered tools
    */
   getStats(): {
@@ -409,7 +259,3 @@ export class ToolRegistry {
     };
   }
 }
-
-
-// Global tool registry instance
-export const toolRegistry = new ToolRegistry();

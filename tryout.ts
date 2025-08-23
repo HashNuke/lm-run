@@ -123,28 +123,28 @@ async function main() {
     // let model = "Qwen/Qwen3-Coder-30B-A3B-Instruct"
     // let provider = "deepinfra"
 
-    // let providerInfo = {
-    //   provider: "openai-compatible",
-    //   model: "Qwen/Qwen3-Coder-30B-A3B-Instruct",
-    //   config: {
-    //     name: "chutes",
-    //     baseURL: "https://llm.chutes.ai/v1",
-    //     apiKey: process.env.CHUTES_API_KEY
-    //   }
-    // }
-    // const modelsConfig: ModelsConfig = {
-    //   lite: providerInfo,
-    //   work: providerInfo,
-    //   think: providerInfo
-    // };
+    let providerInfo = {
+      provider: "openai-compatible",
+      model: "Qwen/Qwen3-Coder-30B-A3B-Instruct",
+      config: {
+        name: "chutes",
+        baseURL: "https://llm.chutes.ai/v1",
+        apiKey: process.env.CHUTES_API_KEY
+      }
+    }
+    const modelsConfig: ModelsConfig = {
+      lite: providerInfo,
+      work: providerInfo,
+      think: providerInfo
+    };
 
     // let model = "claude-3-5-haiku-latest"
     // let provider = "anthropic"
-    let modelsConfig: ModelsConfig = {
-      lite: {provider, model},
-      work: {provider, model},
-      think: {provider, model}
-    }
+    // let modelsConfig: ModelsConfig = {
+    //   lite: {provider, model},
+    //   work: {provider, model},
+    //   think: {provider, model}
+    // }
 
     await initializeModelsByMode(modelsConfig);
     console.log(`✅ Models-by-mode initialized with openai-compatible provider for lite mode`);

@@ -102,8 +102,7 @@ export const Grep = tool({
       if (glob) cmd += ` --glob "${glob}"`;
 
       // Add pattern and path
-      cmd += ` "${pattern}"`;
-      if (path !== ".") cmd += ` "${path}"`;
+      cmd += ` "${pattern}" "${path}"`;
 
       // Apply head limit if specified
       if (head_limit) cmd += ` | head -${head_limit}`;

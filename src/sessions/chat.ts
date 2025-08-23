@@ -3,7 +3,9 @@ import { SessionFactory } from "../session";
 import { logger } from "../logger";
 import { setup } from "../setup";
 import { executeTurn } from "../turn";
+import { checkNextSpeaker } from '../next-speaker'
 import type { SessionConfig } from "../types";
+import { toolRegistry } from "../tools/index.js";
 import {
   initializeTranscript,
   recordTranscriptInput,
@@ -14,18 +16,19 @@ import { handleSlashCommand } from "../slash-commands";
 import { displayChatIntro } from "../utils";
 import { getModelForMode } from "../model-utils";
 import { createInitMessages } from './utils';
+import { createOutputHelpers } from '../helpers/output';
 
 async function startChat(config: SessionConfig): Promise<void> {
   const { inputHandler, outputHandler } = SessionFactory.createSession(
     config.sessionType
   );
+  const output = createOutputHelpers(outputHandler);
+
   try {
     const model = await setup(config, outputHandler);
     const transcriptPaths = await initializeTranscript(config);
 
-    outputHandler.publishOutput(`Transcript (HTML): ${transcriptPaths.htmlPath}`);
-    outputHandler.publishOutput(`Transcript (JSONL): ${transcriptPaths.jsonlPath}`);
-    outputHandler.publishOutput('');
+    output.showTranscriptPaths(transcriptPaths.htmlPath, transcriptPaths.jsonlPath);
 
     const messages = createInitMessages(config);
 
@@ -40,7 +43,7 @@ async function startChat(config: SessionConfig): Promise<void> {
       const input = await inputHandler.readInput();
 
       if (input === null) {
-        outputHandler.publishOutput("Goodbye!");
+        output.showGoodbye();
         logger.info("Session ended by user");
         break;
       }
@@ -57,47 +60,71 @@ async function startChat(config: SessionConfig): Promise<void> {
       }
 
       await recordTranscriptInput(config, input);
+      // Add user message to conversation
       messages.push({ role: "user", content: input });
 
-      try {
-        const workModel = getModelForMode(config.models, 'work');
-        const inputPayload = {
-          model: workModel.model,
-          provider: workModel.provider,
-          messages: messages,
-        };
+      let maxTurns = 20;
+      let turnCount = 0;
 
-        logger.info("Processing user input", { inputLength: input.length });
+      while (turnCount < maxTurns) {
+        turnCount++;
+        logger.info(`Turn ${turnCount}`, { messageCount: messages.length });
 
-        outputHandler.publishOutput("");
+        try {
+          output.showProcessing(config.sessionType);
 
-        const responseMessages = await executeTurn(
-          model,
-          messages,
-          config,
-          outputHandler
-        );
+          const turnResult = await executeTurn(config, messages);
 
-        if (responseMessages && responseMessages.length > 0) {
-          messages.push(...responseMessages);
-          const lastMessage = responseMessages[responseMessages.length - 1];
-          if (lastMessage?.role === "assistant") {
-            await recordTranscriptOutput(config, lastMessage.content);
-            outputHandler.publishOutput(lastMessage.content);
+          // If no progress made, end conversation
+          if (turnResult.response.messages.length === 0) {
+            logger.warn("No progress made, ending conversation");
+            break;
           }
+
+          messages.push(...turnResult.response.messages)
+
+          // return {
+          //   shouldContinue: nextSpeaker?.next_speaker === 'model',
+          //   reasoning: nextSpeaker?.reasoning
+          // };
+
+          // If finished cleanly, we're done
+          if (turnResult.text && turnResult.finishReason !== 'tool-calls') {
+            logger.info(`Conversation completed in ${turnCount} turns; Did not end with toolcall`);
+            break;
+          }
+
+          const nextSpeakerResult = await checkNextSpeaker(config, messages);
+
+          if (nextSpeakerResult == null) {
+            logger.info(`Conversation completed in ${turnCount} turns; No next speaker;`);
+            break;
+          }
+
+          if (nextSpeakerResult.nextSpeaker == 'model') {
+            messages.push({ role: 'user', content: 'Please continue.' });
+            logger.info('Model should continue speaking');
+          } else {
+            logger.info('User should speak');
+            break;
+          }
+
+        } catch (error: any) {
+          output.showError(error);
+          logger.error("Error generating response", { error: error.message, turn: turnCount });
+          await recordTranscriptError(config, error);
+          messages.pop(); // Remove user message on error
+          break;
         }
-      } catch (error: any) {
-        const errorMessage = error.message || "An unknown error occurred";
-        outputHandler.publishOutput(
-          `\nError generating response: ${errorMessage}\n`
-        );
-        logger.error("Error generating response", { error: errorMessage });
-        await recordTranscriptError(config, error);
-        messages.pop();
+      }
+
+      output.showTurnInfo(turnCount, maxTurns);
+      if (turnCount >= maxTurns) {
+        logger.warn(`Reached maximum turns (${maxTurns}), ending conversation`);
       }
     }
   } finally {
-    outputHandler.close();
+    output.close();
     inputHandler.close();
   }
 }

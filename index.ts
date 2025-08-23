@@ -163,9 +163,7 @@ async function main() {
   const createSessionConfig = (sessionType: 'run' | 'stream' | 'chat', initialPrompt?: string): SessionConfig => ({
     sessionType,
     models,
-    // Keep legacy fields for backwards compatibility
-    provider,
-    model,
+
     providerConfig,
     yolo,
     allowedTools: allowTools,
@@ -208,6 +206,7 @@ async function main() {
       }
       const config = createSessionConfig('run', prompt);
       await runOnce(config);
+      process.exit(0);
     } else if (sessionType === 'stream') {
       const config = createSessionConfig('stream');
       await startStream(config);
@@ -228,7 +227,7 @@ function showHelp() {
       join(__dirname, "templates", "help.txt"),         // Binary with templates copied
       join(process.cwd(), "src", "templates", "help.txt"), // Current working directory
     ];
-    
+
     let helpText: string | null = null;
     for (const helpPath of possiblePaths) {
       try {
@@ -238,11 +237,11 @@ function showHelp() {
         // Continue to next path
       }
     }
-    
+
     if (!helpText) {
       throw new Error("Help template not found in any expected location");
     }
-    
+
     console.log(helpText);
   } catch (error) {
     console.error("Error loading help text:", error);

@@ -41,15 +41,10 @@ async function runOnce(config: SessionConfig): Promise<void> {
 
     outputHandler.publishOutput("");
 
-    const responseMessages = await executeTurn(
-      model,
-      messages,
-      config,
-      outputHandler
-    );
+    const turnResult = await executeTurn(config, messages);
 
-    if (responseMessages && responseMessages.length > 0) {
-      const lastMessage = responseMessages[responseMessages.length - 1];
+    if (turnResult.response.messages && turnResult.response.messages.length > 0) {
+      const lastMessage = turnResult.response.messages[turnResult.response.messages.length - 1];
       if (lastMessage?.role === "assistant") {
         outputHandler.publishOutput(lastMessage.content);
       }

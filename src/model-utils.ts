@@ -56,9 +56,5 @@ export function createModelsConfig(
 export function describeModelsConfig(models: ModelsConfig): string {
   // Check if all modes use the same model
   const { lite, work, think } = models;
-  if (lite.provider === work.provider && lite.model === work.model &&
-      work.provider === think.provider && work.model === think.model) {
-    return `Single: ${lite.provider}:${lite.model}`;
-  }
-  return `Models: ${lite.provider}/${lite.model}, ${work.provider}/${work.model}, ${think.provider}/${think.model}`;
+  return `Models: Lite ${lite.provider}/${lite.model}, Work ${work.provider}/${work.model}, Think ${think.provider}/${think.model}`;
 }

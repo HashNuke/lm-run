@@ -8,7 +8,7 @@ import { getModelsByMode } from "./models-by-mode";
 // Schema for the next speaker check response
 const NextSpeakerSchema = z.object({
   reasoning: z.string().describe("Brief explanation justifying the next_speaker choice"),
-  next_speaker: z.enum(["user", "model"]).describe("Who should speak next based on the conversation state")
+  nextSpeaker: z.enum(["user", "model"]).describe("Who should speak next based on the conversation state")
 });
 
 type NextSpeakerResponse = z.infer<typeof NextSpeakerSchema>;
@@ -24,8 +24,8 @@ Rules:
 Focus only on the last few messages to make your decision.`;
 
 export async function checkNextSpeaker(
-  messages: ModelMessage[],
-  config: SessionConfig
+  config: SessionConfig,
+  messages: ModelMessage[]
 ): Promise<NextSpeakerResponse | null> {
 
   if (messages.length === 0) {
@@ -38,7 +38,7 @@ export async function checkNextSpeaker(
     logger.info('Fast-path: Last message is tool result, model should speak next');
     return {
       reasoning: "Last message was a tool result, model should interpret it",
-      next_speaker: "model"
+      nextSpeaker: "model"
     };
   }
 
@@ -60,7 +60,7 @@ export async function checkNextSpeaker(
       logger.info('Last assistant message only had tool calls, model should interpret results');
       return {
         reasoning: "Model made tool calls without explanation, should interpret the results",
-        next_speaker: "model"
+        nextSpeaker: "model"
       };
     }
   }
@@ -88,7 +88,7 @@ export async function checkNextSpeaker(
 
     logger.info('Next speaker check result', {
       reasoning: result.object.reasoning,
-      next_speaker: result.object.next_speaker,
+      next_speaker: result.object.nextSpeaker,
       usage: result.usage
     });
 

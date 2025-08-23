@@ -14,7 +14,6 @@ import {
 } from "../transcript";
 import { handleSlashCommand } from "../slash-commands";
 import { displayChatIntro } from "../utils";
-import { getModelForMode } from "../model-utils";
 import { createInitMessages } from './utils';
 import { createOutputHelpers } from '../helpers/output';
 
@@ -33,10 +32,8 @@ async function startStream(config: SessionConfig): Promise<void> {
 
     const messages = createInitMessages(config);
 
-    const workModel = getModelForMode(config.models, 'work');
     logger.info("Starting interactive stream", {
-      provider: workModel.provider,
-      model: workModel.model,
+      mode: 'work'
     });
     displayChatIntro(config, outputHandler);
 

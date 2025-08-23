@@ -4,7 +4,6 @@ import type { SessionConfig } from "./types";
 import { createOnStepFinishHandler } from "./step-handlers";
 import { logger } from "./logger";
 import { checkNextSpeaker } from "./next-speaker";
-import { getModelForMode } from "./model-utils";
 import { getModelsByMode } from "./models-by-mode";
 
 export async function executeTurn(
@@ -14,7 +13,6 @@ export async function executeTurn(
   const hasAllowedTools = toolRegistry.isYoloMode() || toolRegistry.getStats().allowed > 0;
   const modelsByMode = getModelsByMode();
   const model = modelsByMode.languageModel('work');
-  const modelConfig = getModelForMode(config.models, 'work');
   const generateConfig: any = {
     model,
     messages,
@@ -28,8 +26,7 @@ export async function executeTurn(
   logger.info('Starting turn execution', {
     hasTools: hasAllowedTools,
     messageCount: messages.length,
-    provider: modelConfig.provider,
-    model: modelConfig.model
+    model: 'work'
   });
 
   return generateText({

@@ -17,18 +17,6 @@ export function parseModelString(modelString: string): { provider: string; model
   return { provider, model };
 }
 
-/**
- * Get the appropriate model configuration for a given mode
- * @param models - The models configuration
- * @param mode - The mode to get the model for (defaults to 'work')
- * @returns The model configuration for the specified mode
- */
-export function getModelForMode(
-  models: ModelsConfig,
-  mode: ModelMode = 'work'
-): ModelConfig {
-  return models[mode];
-}
 
 /**
  * Create a models configuration from CLI arguments
@@ -54,7 +42,19 @@ export function createModelsConfig(
  * Get a description of the models configuration for logging/display
  */
 export function describeModelsConfig(models: ModelsConfig): string {
-  // Check if all modes use the same model
   const { lite, work, think } = models;
-  return `Models: Lite ${lite.provider}/${lite.model}, Work ${work.provider}/${work.model}, Think ${think.provider}/${think.model}`;
+  
+  // Check if all modes use the same model
+  const allSame = (
+    lite.provider === work.provider &&
+    lite.model === work.model &&
+    work.provider === think.provider &&
+    work.model === think.model
+  );
+  
+  if (allSame) {
+    return `Single: ${lite.provider}:${lite.model}`;
+  }
+  
+  return `Models: ${lite.provider}/${lite.model}, ${work.provider}/${work.model}, ${think.provider}/${think.model}`;
 }

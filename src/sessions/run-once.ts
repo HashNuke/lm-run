@@ -7,7 +7,6 @@ import type { SessionConfig } from "../types";
 import {
   initializeTranscript,
 } from "../transcript";
-import { getModelForMode } from "../model-utils";
 import { displayTranscriptPaths } from "./utils";
 import { createInitMessages } from './utils';
 
@@ -30,14 +29,10 @@ async function runOnce(config: SessionConfig): Promise<void> {
       content: config.initialPrompt,
     });
 
-    const workModel = getModelForMode(config.models, 'work');
-    const inputPayload = {
-      model: workModel.model,
-      provider: workModel.provider,
+    logger.info("Executing run command", {
       messages: messages,
-    };
-
-    logger.info("Executing run command", inputPayload);
+      mode: 'work'
+    });
 
     outputHandler.publishOutput("");
 

@@ -5,58 +5,62 @@ import { promisify } from "util";
 
 const execAsync = promisify(exec);
 
+let schema = z.object({
+  pattern: z.string().describe("regex pattern to search"),
+  path: z
+    .string()
+    .optional()
+    .describe("Directory or file to search (defaults to current directory)"),
+  glob: z
+    .string()
+    .optional()
+    .describe('File pattern to filter (e.g., "*.py", "*.{htm,html}")'),
+  output_mode: z
+    .enum(["content", "files_with_matches", "count"])
+    .optional()
+    .default("files_with_matches")
+    .describe(
+      'What to output: "content" (matching lines), "files_with_matches" (file paths), or "count" (match counts)',
+    ),
+  "-B": z
+    .number()
+    .optional()
+    .describe("Lines to show before each match (content mode only)"),
+  "-A": z
+    .number()
+    .optional()
+    .describe("Lines to show after each match (content mode only)"),
+  "-C": z
+    .number()
+    .optional()
+    .describe(
+      "Lines to show before and after each match (content mode only)",
+    ),
+  "-n": z
+    .boolean()
+    .optional()
+    .describe("Show line numbers (content mode only)"),
+  "-i": z.boolean().optional().describe("Case insensitive search"),
+  type: z
+    .string()
+    .optional()
+    .describe("File type filter (js, py, rust, go, java, etc.)"),
+  head_limit: z
+    .number()
+    .optional()
+    .describe("Limit output to first N results"),
+  multiline: z
+    .boolean()
+    .optional()
+    .default(false)
+    .describe("Enable multiline patterns (allows . to match newlines)"),
+})
+
+type GrepInput = z.output<typeof schema>;
+
 export const Grep = tool({
   description: "Fast file search and file pattern matching tool",
-  inputSchema: z.object({
-    pattern: z.string().describe("regex pattern to search"),
-    path: z
-      .string()
-      .optional()
-      .describe("Directory or file to search (defaults to current directory)"),
-    glob: z
-      .string()
-      .optional()
-      .describe('File pattern to filter (e.g., "*.py", "*.{htm,html}")'),
-    output_mode: z
-      .enum(["content", "files_with_matches", "count"])
-      .optional()
-      .default("files_with_matches")
-      .describe(
-        'What to output: "content" (matching lines), "files_with_matches" (file paths), or "count" (match counts)',
-      ),
-    "-B": z
-      .number()
-      .optional()
-      .describe("Lines to show before each match (content mode only)"),
-    "-A": z
-      .number()
-      .optional()
-      .describe("Lines to show after each match (content mode only)"),
-    "-C": z
-      .number()
-      .optional()
-      .describe(
-        "Lines to show before and after each match (content mode only)",
-      ),
-    "-n": z
-      .boolean()
-      .optional()
-      .describe("Show line numbers (content mode only)"),
-    "-i": z.boolean().optional().describe("Case insensitive search"),
-    type: z
-      .string()
-      .optional()
-      .describe("File type filter (js, py, rust, go, java, etc.)"),
-    head_limit: z
-      .number()
-      .optional()
-      .describe("Limit output to first N results"),
-    multiline: z
-      .boolean()
-      .optional()
-      .default(false)
-      .describe("Enable multiline patterns (allows . to match newlines)"),
-  }),
+  inputSchema: schema,
   execute: async ({
     pattern,
     path = ".",
@@ -70,7 +74,7 @@ export const Grep = tool({
     type,
     head_limit,
     multiline = false,
-  }) => {
+  }: GrepInput) => {
     try {
       let cmd = "rg";
 

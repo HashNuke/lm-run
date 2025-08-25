@@ -76,13 +76,13 @@ async function startChat(config: SessionConfig): Promise<void> {
 
         try {
           output.showProcessing(config.sessionType);
+          
+          // Show turn start indicator for chat sessions
+          if (config.sessionType === 'chat' && 'showTurnStart' in outputHandler) {
+            (outputHandler as any).showTurnStart();
+          }
 
           const turnResult = executeTurn(config, messages);
-
-          // Handle streaming if outputHandler supports it
-          if (outputHandler.streamOutput && turnResult.textStream) {
-            await outputHandler.streamOutput(turnResult.textStream);
-          }
 
           const [toolCalls, toolResults, response, finishReason, finalText] = await Promise.all([
             turnResult.toolCalls,
@@ -92,8 +92,14 @@ async function startChat(config: SessionConfig): Promise<void> {
             turnResult.text
           ]);
 
-          // Publish the final assistant text for permanent display
-          if (finalText && finalText.trim()) {
+          // Handle streaming if outputHandler supports it
+          let streamingUsed = false;
+          if (outputHandler.streamOutput && turnResult.textStream) {
+            await outputHandler.streamOutput(turnResult.textStream);
+            streamingUsed = true;
+            // No need to output final text - streaming already displayed it
+          } else if (finalText && finalText.trim()) {
+            // Fallback: publish final text only if no streaming was used
             await outputHandler.publishOutput({ role: 'assistant', content: finalText });
           }
 
@@ -112,9 +118,13 @@ async function startChat(config: SessionConfig): Promise<void> {
           messages.push(...response.messages)
 
           // Display tool results and any non-assistant messages
-          const toolMessages = response.messages.filter(msg => msg.role === 'tool');
-          if (toolMessages.length > 0) {
-            await outputHandler.publishOutput(toolMessages);
+          // Skip assistant messages if streaming was used to avoid duplicates
+          const messagesToDisplay = streamingUsed 
+            ? response.messages.filter(msg => msg.role !== 'assistant')
+            : response.messages.filter(msg => msg.role === 'tool');
+            
+          if (messagesToDisplay.length > 0) {
+            await outputHandler.publishOutput(messagesToDisplay);
           }
 
           // return {

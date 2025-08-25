@@ -1,11 +1,90 @@
 import type { OutputHandler } from "../types";
 import type { ModelMessage } from "ai";
+import { terminal as term } from 'terminal-kit';
 
 /**
  * UserOutputHandler - Formatted output for interactive user
  * Used for 'chat' session type
  */
 export class UserOutputHandler implements OutputHandler {
+  private currentStreamingLine: number | null = null;
+  private spinnerInterval: NodeJS.Timeout | null = null;
+  private currentFrame = 0;
+
+  showTurnStart(): void {
+    process.stdout.write(`🤖 Assistant: `);
+    this.startSpinner();
+  }
+
+  private startSpinner(): void {
+    const interval = 120;
+    
+    const render = () => {
+      // Move cursor back 3 positions to overwrite the spinner
+      process.stdout.write('\b\b\b'); // Move back 3 characters
+      
+      if (this.currentFrame === 0 || this.currentFrame === 6 || this.currentFrame === 7) {
+        process.stdout.write("∙∙∙");
+      } else if (this.currentFrame === 1 || this.currentFrame === 5) { // Yellow
+        term.colorRgb(234, 179, 8)("●");
+        process.stdout.write("∙∙");
+      } else if (this.currentFrame === 2 || this.currentFrame === 4) { // Teal
+        process.stdout.write("∙");
+        term.colorRgb(20, 184, 166)("●");
+        process.stdout.write("∙");
+      } else if (this.currentFrame === 3) { // Purple
+        process.stdout.write("∙∙");
+        term.colorRgb(217, 70, 239)("●");
+      }
+      
+      this.currentFrame = (this.currentFrame + 1) % 8;
+    };
+
+    // Start with initial spinner
+    process.stdout.write("∙∙∙");
+    this.spinnerInterval = setInterval(render, interval);
+  }
+
+  private stopSpinner(): void {
+    if (this.spinnerInterval) {
+      clearInterval(this.spinnerInterval);
+      this.spinnerInterval = null;
+    }
+  }
+
+  async streamOutput(textStream: AsyncIterable<string>): Promise<void> {
+    if (!textStream) return;
+    
+    let accumulatedText = '';
+    let isFirstChunk = true;
+    
+    try {
+      for await (const chunk of textStream) {
+        // Stop spinner on first chunk and clear the line
+        if (isFirstChunk) {
+          this.stopSpinner();
+          process.stdout.write('\r\x1b[K'); // Clear current line
+          isFirstChunk = false;
+        }
+        
+        // Each chunk is an incremental piece, accumulate it
+        accumulatedText += chunk;
+        
+        // Clear the current line and rewrite with accumulated text
+        process.stdout.write('\r\x1b[K'); // Clear current line
+        process.stdout.write(`🤖 Assistant: ${accumulatedText}`);
+      }
+      
+      // Add newline after streaming is complete
+      console.log('');
+      this.currentStreamingLine = null;
+      
+    } catch (error) {
+      console.error('Error during streaming:', error);
+      this.stopSpinner(); // Ensure spinner is stopped on error
+    }
+  }
+
   publishOutput(message: any | ModelMessage[]): void {
     // Handle array of ModelMessages
     if (Array.isArray(message)) {
@@ -54,9 +133,7 @@ export class UserOutputHandler implements OutputHandler {
   }
 
   private displayAssistantMessage(message: any): void {
-    // Always display assistant header
-    console.log(`🤖 Assistant:`);
-
+    // Skip assistant header since it's shown at turn start
     // Display assistant text content
     if (typeof message.content === 'string') {
       if (message.content.trim()) {
@@ -164,6 +241,7 @@ export class UserOutputHandler implements OutputHandler {
   }
 
   close(): void {
-    // Nothing to close for console output
+    // Stop spinner if still running
+    this.stopSpinner();
   }
 }

@@ -11,9 +11,10 @@ export class OutputHelpers {
    * Display processing message for non-stream sessions
    */
   showProcessing(sessionType: string) {
-    if (sessionType !== 'stream') {
-      this.outputHandler.publishOutput("🤔 Processing...");
-    }
+    // Skip processing message - we have status in chat controls
+    // if (sessionType !== 'stream') {
+    //   this.outputHandler.publishOutput("🤔 Processing...");
+    // }
   }
 
   /**

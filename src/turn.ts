@@ -1,4 +1,4 @@
-import { generateText, type GenerateTextResult, type ToolSet, type ModelMessage } from "ai";
+import { generateText, streamText, type StreamTextResult, type ToolSet, type ModelMessage } from "ai";
 import { toolRegistry } from "./tools/index.js";
 import type { SessionConfig } from "./types";
 import { createOnStepFinishHandler } from "./step-handlers";
@@ -6,10 +6,10 @@ import { logger } from "./logger";
 import { checkNextSpeaker } from "./next-speaker";
 import { getModelsByMode } from "./models-by-mode";
 
-export async function executeTurn(
+export function executeTurn(
   config: SessionConfig,
   messages: ModelMessage[]
-): Promise<GenerateTextResult<ToolSet, never>> {
+): StreamTextResult<ToolSet, never> {
   const hasAllowedTools = toolRegistry.isYoloMode() || toolRegistry.getStats().allowed > 0;
   const modelsByMode = getModelsByMode();
   const model = modelsByMode.languageModel('work');
@@ -29,7 +29,7 @@ export async function executeTurn(
     model: 'work'
   });
 
-  return generateText({
+  return streamText({
     ...generateConfig,
     onStepFinish: createOnStepFinishHandler(config)
   });

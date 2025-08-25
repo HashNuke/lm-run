@@ -8,6 +8,7 @@ import type { SessionConfig } from "./src/types";
 import { logger } from "./src/logger";
 import { createModelsConfig } from "./src/model-utils";
 import { getFormattedProvidersList } from "./src/models-dev";
+import { substituteEnvVars, substituteEnvVarsInJsonString } from "./src/env-substitution";
 import { readFileSync } from "fs";
 import { join } from "path";
 
@@ -78,16 +79,17 @@ async function main() {
     allowPositionals: true,
   });
 
-  const provider = values.provider as string;
-  const model = values.model as string;
-  const modelConfigJson = values["model-config"] as string | undefined;
+  // Apply environment variable substitution to configuration values
+  const provider = substituteEnvVars(values.provider as string);
+  const model = substituteEnvVars(values.model as string);
+  const modelConfigJson = values["model-config"] ? substituteEnvVars(values["model-config"] as string) : undefined;
   const yolo = values.yolo as boolean;
   const allowTools = values.allow ? (values.allow as string).split(',').map(s => s.trim()) : undefined;
   const denyTools = values.deny ? (values.deny as string).split(',').map(s => s.trim()) : undefined;
-  const systemPrompt = values["system-prompt"] as string | undefined;
-  const mcpConfig = values["mcp-config"] as string | undefined;
-  const providerConfig = values["provider-config"] as string | undefined;
-  const promptFlag = values.p as string;
+  const systemPrompt = values["system-prompt"] ? substituteEnvVars(values["system-prompt"] as string) : undefined;
+  const mcpConfig = values["mcp-config"] ? substituteEnvVars(values["mcp-config"] as string) : undefined;
+  const providerConfig = values["provider-config"] ? substituteEnvVars(values["provider-config"] as string) : undefined;
+  const promptFlag = values.p ? substituteEnvVars(values.p as string) : undefined;
 
   // Extract mode options
   const chatMode = values.chat as boolean;
@@ -121,8 +123,8 @@ async function main() {
   let models;
   if (modelConfigJson) {
     try {
-      // Parse the JSON configuration
-      const parsedConfig = JSON.parse(modelConfigJson);
+      // Parse the JSON configuration and substitute environment variables
+      const parsedConfig = substituteEnvVarsInJsonString(modelConfigJson);
 
       // Validate the structure - either single model or multi-mode
       const isSingleModel = typeof parsedConfig === 'object' &&
@@ -194,7 +196,7 @@ async function main() {
   // Route based on mode
   try {
     if (sessionType === 'chat') {
-      const config = createSessionConfig('chat');
+      const config = createSessionConfig('chat', promptFlag);
       await startChat(config);
     } else if (sessionType === 'run') {
       const prompt = promptFlag || positionals.join(' ');

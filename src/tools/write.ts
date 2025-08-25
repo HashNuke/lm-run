@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { writeFileSync } from 'fs';
 
 export const Write = tool({
-  description: 'Writes a file to the local filesystem',
+  description: 'Writes a file to the local filesystem. The file path to write to must be absolute path',
   inputSchema: z.object({
     file_path: z.string().describe('The absolute path to the file to write (MUST be absolute path; not relative path)'),
     content: z.string().describe('The content to write to the file'),

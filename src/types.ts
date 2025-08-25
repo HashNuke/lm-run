@@ -8,7 +8,8 @@ export type TranscriptPaths = {
 }
 
 export interface OutputHandler {
-  publishOutput(message: any): void;
+  publishOutput(message: any): void | Promise<void>;
+  streamOutput?(textStream: AsyncIterable<string>): Promise<void>;
   close(): void;
 }
 

@@ -36,8 +36,15 @@ async function startChat(config: SessionConfig): Promise<void> {
     });
     displayChatIntro(config, outputHandler);
 
+    let turnCount = 0;
+
     while (true) {
-      const input = await inputHandler.readInput();
+      let input: string | null;
+      if (turnCount === 0 && config.initialPrompt) {
+        input = config.initialPrompt;
+      } else {
+        input = await inputHandler.readInput();
+      }
 
       if (input === null) {
         output.showGoodbye();
@@ -51,7 +58,8 @@ async function startChat(config: SessionConfig): Promise<void> {
           outputHandler.publishOutput(commandResult.response);
         }
         if (commandResult.shouldExit) {
-          break;
+          logger.info("Session ended by exit command");
+          return;
         }
         continue;
       }
@@ -61,7 +69,6 @@ async function startChat(config: SessionConfig): Promise<void> {
       messages.push({ role: "user", content: input });
 
       let maxTurns = 20;
-      let turnCount = 0;
 
       while (turnCount < maxTurns) {
         turnCount++;
@@ -70,15 +77,45 @@ async function startChat(config: SessionConfig): Promise<void> {
         try {
           output.showProcessing(config.sessionType);
 
-          const turnResult = await executeTurn(config, messages);
+          const turnResult = executeTurn(config, messages);
+
+          // Handle streaming if outputHandler supports it
+          if (outputHandler.streamOutput && turnResult.textStream) {
+            await outputHandler.streamOutput(turnResult.textStream);
+          }
+
+          const [toolCalls, toolResults, response, finishReason, finalText] = await Promise.all([
+            turnResult.toolCalls,
+            turnResult.toolResults,
+            turnResult.response,
+            turnResult.finishReason,
+            turnResult.text
+          ]);
+
+          // Publish the final assistant text for permanent display
+          if (finalText && finalText.trim()) {
+            await outputHandler.publishOutput({ role: 'assistant', content: finalText });
+          }
+
+          // Check if response and messages exist
+          if (!response || !response.messages) {
+            logger.warn("No response or messages received, ending conversation");
+            break;
+          }
 
           // If no progress made, end conversation
-          if (turnResult.response.messages.length === 0) {
+          if (response.messages.length === 0) {
             logger.warn("No progress made, ending conversation");
             break;
           }
 
-          messages.push(...turnResult.response.messages)
+          messages.push(...response.messages)
+
+          // Display tool results and any non-assistant messages
+          const toolMessages = response.messages.filter(msg => msg.role === 'tool');
+          if (toolMessages.length > 0) {
+            await outputHandler.publishOutput(toolMessages);
+          }
 
           // return {
           //   shouldContinue: nextSpeaker?.next_speaker === 'model',
@@ -86,7 +123,7 @@ async function startChat(config: SessionConfig): Promise<void> {
           // };
 
           // If finished cleanly, we're done
-          if (turnResult.text && turnResult.finishReason !== 'tool-calls') {
+          if (finalText && finishReason !== 'tool-calls') {
             logger.info(`Conversation completed in ${turnCount} turns; Did not end with toolcall`);
             break;
           }

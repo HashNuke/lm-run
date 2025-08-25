@@ -1,4 +1,4 @@
-import { generateText, type ModelMessage } from "ai";
+import { generateText, streamText, type ModelMessage } from "ai";
 import { z } from "zod";
 import { promises as fs } from "fs";
 import path from "path";
@@ -41,7 +41,7 @@ async function sendMessageWithTools(userInput: string, mode: 'lite' | 'work' | '
     console.log(`\n--- Turn ${turnCount} ---`);
 
     try {
-      const { toolCalls, toolResults, response, text } = await generateText({
+      const result = streamText({
         model,
         messages,
         tools,
@@ -51,7 +51,24 @@ async function sendMessageWithTools(userInput: string, mode: 'lite' | 'work' | '
         }
       });
 
-      console.log(`🤖 Assistant: ${text || "(no text, using tools)"}`);
+      // Consume the text stream and collect the full text
+      const textStream = result.textStream;
+      let fullText = '';
+      
+      for await (const textPart of textStream) {
+        console.log(textPart);
+        fullText += textPart;
+      }
+
+      // Access the promised properties directly from the result object
+      const [toolCalls, toolResults, response, finalText] = await Promise.all([
+        result.toolCalls,
+        result.toolResults, 
+        result.response,
+        result.text
+      ]);
+
+      console.log(`🤖 Assistant: ${finalText || "(no text, using tools)"}`);
 
       // Log any tool calls that were made
       if (toolCalls && toolCalls.length > 0) {
@@ -76,13 +93,13 @@ async function sendMessageWithTools(userInput: string, mode: 'lite' | 'work' | '
       // console.log(JSON.stringify(messages, null, 2))
 
       // If there's a final text response and no more tool calls, we're done
-      if (text && (!toolCalls || toolCalls.length === 0)) {
-        console.log(`\n✨ Final response: ${text}`);
+      if (finalText && (!toolCalls || toolCalls.length === 0)) {
+        console.log(`\n✨ Final response: ${finalText}`);
         break;
       }
 
       // // If we hit the tool roundtrip limit, continue in next turn
-      if (!text && (!toolCalls || toolCalls.length === 0)) {
+      if (!finalText && (!toolCalls || toolCalls.length === 0)) {
         console.log("⚠️ No progress made, ending conversation");
         break;
       }

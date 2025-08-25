@@ -1,11 +1,13 @@
-import type { InputHandler, OutputHandler } from "./types";
+import type { InputHandler, OutputHandler, UnifiedHandler } from "./types";
 import type { SessionType } from "./types";
 import { UserInputHandler, StreamInputHandler, NullInputHandler } from "./input";
 import { UserOutputHandler, StreamOutputHandler, StdOutHandler } from "./output";
+import { UnifiedTerminalKitHandler } from "./unified-terminalkit-handler";
 
 export interface SessionHandlers {
   inputHandler: InputHandler;
   outputHandler: OutputHandler;
+  unifiedHandler?: UnifiedHandler;
 }
 
 export class SessionFactory {
@@ -20,9 +22,11 @@ export class SessionFactory {
   static createSession(sessionType: SessionType): SessionHandlers {
     switch (sessionType) {
       case 'chat':
+        const unifiedHandler = new UnifiedTerminalKitHandler();
         return {
-          inputHandler: new UserInputHandler(),
-          outputHandler: new UserOutputHandler(),
+          inputHandler: unifiedHandler,
+          outputHandler: unifiedHandler,
+          unifiedHandler: unifiedHandler,
         };
       
       case 'run':

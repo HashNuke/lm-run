@@ -18,9 +18,8 @@ let schema = z.object({
   output_mode: z
     .enum(["content", "files_with_matches", "count"])
     .optional()
-    .default("files_with_matches")
     .describe(
-      'What to output: "content" (matching lines), "files_with_matches" (file paths), or "count" (match counts)',
+      'What to output: "content" (matching lines), "files_with_matches" (file paths), or "count" (match counts). Defaults to "files_with_matches"',
     ),
   "-B": z
     .number()
@@ -52,8 +51,7 @@ let schema = z.object({
   multiline: z
     .boolean()
     .optional()
-    .default(false)
-    .describe("Enable multiline patterns (allows . to match newlines)"),
+    .describe("Enable multiline patterns (allows . to match newlines). Defaults to false"),
 })
 
 type GrepInput = z.output<typeof schema>;

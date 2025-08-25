@@ -15,7 +15,7 @@ import {
 import { handleSlashCommand } from "../slash-commands";
 import { displayChatIntro } from "../utils";
 import { createInitMessages } from './utils';
-import { createOutputHelpers } from '../helpers/output';
+import { createOutputHelpers } from '../io/helpers';
 
 async function startChat(config: SessionConfig): Promise<void> {
   const { inputHandler, outputHandler } = SessionFactory.createSession(

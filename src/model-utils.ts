@@ -43,7 +43,7 @@ export function createModelsConfig(
  */
 export function describeModelsConfig(models: ModelsConfig): string {
   const { lite, work, think } = models;
-  
+
   // Check if all modes use the same model
   const allSame = (
     lite.provider === work.provider &&
@@ -51,10 +51,10 @@ export function describeModelsConfig(models: ModelsConfig): string {
     work.provider === think.provider &&
     work.model === think.model
   );
-  
+
   if (allSame) {
-    return `Single: ${lite.provider}:${lite.model}`;
+    return `${lite.provider}:${lite.model}`;
   }
-  
-  return `Models: ${lite.provider}/${lite.model}, ${work.provider}/${work.model}, ${think.provider}/${think.model}`;
+
+  return `Models: ${lite.provider}:${lite.model}, ${work.provider}:${work.model}, ${think.provider}:${think.model}`;
 }

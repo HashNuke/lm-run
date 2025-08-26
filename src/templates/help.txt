@@ -7,9 +7,9 @@ Mode Options (default: --chat):
 
 General Options:
   -p "prompt"           Prompt (required for --run mode)
-  --provider <provider> AI provider (default: google)
-  --model <model>       Model to use (default: gemini-2.0-flash-exp)
-  --model-config <json> JSON config for multi-model setup (see examples)
+  --model <provider:model> Single model override (e.g., google:gemini-2.0-flash)
+  --profile <name>      Configuration profile (default: default)
+  --config <path>       Path to custom config file (default: ~/.lm-run/config.yml)
 
 Tool Options:
   --yolo                Enable all tools (YOLO mode)
@@ -19,22 +19,41 @@ Tool Options:
 Other Options:
   --system-prompt <prompt> Custom system prompt for the AI
   --mcp-config <path>   Path to MCP server configuration file
-  --provider-config <json> JSON configuration for providers
   --list-providers      List all available AI providers
   -h, --help            Show this help message
 
 Examples:
-  lm-run                        # Interactive chat (default)
-  lm-run --chat                 # Interactive chat (explicit)
+  lm-run                        # Interactive chat (default profile)
+  lm-run --profile code         # Use 'code' profile from config.yml
+  lm-run --config /path/to/custom.yml # Use custom config file
+  lm-run --model google:gemini-2.0-flash # Override with single model
   lm-run --run -p "What is 2+2?" # Run single prompt
   lm-run --run "List files" --yolo # Run with all tools enabled
   lm-run --stream               # Stream mode for JSON I/O
 
-Model Configuration Examples:
-  # Single model via JSON (same as --provider/--model):
-  lm-run --model-config '{"provider":"google","model":"gemini-2.5-flash"}'
+Configuration File (~/.lm-run/config.yml):
+  providers:
+    google:
+      # config section optional - providers read env vars directly
+    openai:
+      config:
+        apiKey: "{{OPENAI_API_KEY}}"
+    custom:
+      package: "@ai-sdk/openai-compatible"
+      config:
+        baseURL: "{{CUSTOM_BASE_URL}}"
+        apiKey: "{{CUSTOM_API_KEY}}"
+    
+  profiles:
+    default:
+      lite: google:gemini-2.0-flash
+      work: google:gemini-2.0-flash-exp
+      think: google:gemini-2.0-flash-thinking-exp
+    code:
+      lite: openai:gpt-4o-mini
+      work: openai:gpt-4o
+      think: openai:o1-preview
 
-  # Different models for different tasks (lite/work/think modes):
-  lm-run --model-config '{"lite":{"provider":"google","model":"gemini-2.0-flash"},
-                           "work":{"provider":"google","model":"gemini-2.0-flash-exp"},
-                           "think":{"provider":"google","model":"gemini-2.0-flash-thinking-exp"}}'
+Note: 
+  - --model and --profile options are mutually exclusive
+  - Config file supports Handlebars templates for environment variables

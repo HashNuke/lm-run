@@ -5,14 +5,20 @@
   "private": true,
   "scripts": {
     "build": "bun build index.ts --outdir dist --target bun --loader .hbs:file",
+
     "chat": "bun run index.ts --chat --yolo --mcp-config tests/mcp.sample.json --system-prompt \"You are an interactive CLI tool that helps users with software engineering tasks. Use the tools available to you to assist the user\"",
     "run": "bun run index.ts --run --yolo --mcp-config tests/mcp.sample.json --system-prompt \"You are a helpful AI assistant\"",
+
     "stream": "bun run index.ts --stream",
-    "chat:google": "bun run chat --provider google --model gemini-2.5-flash",
-    "chat:groq": "bun run chat --provider groq --model openai/gpt-oss-20b",
-    "run:google": "bun run run --provider google --model gemini-2.5-flash",
-    "run:groq": "bun run run --provider groq --model openai/gpt-oss-20b",
-    "chat:chutes": "bun run chat --model-config '{\"lite\":{\"provider\":\"openai-compatible\",\"model\":\"Qwen/Qwen3-Coder-30B-A3B-Instruct\",\"config\":{\"name\":\"chutes\",\"baseURL\":\"https://llm.chutes.ai/v1\",\"apiKey\":\"env.CHUTES_API_KEY\"}},\"work\":{\"provider\":\"openai-compatible\",\"model\":\"Qwen/Qwen3-Coder-30B-A3B-Instruct\",\"config\":{\"name\":\"chutes\",\"baseURL\":\"https://llm.chutes.ai/v1\",\"apiKey\":\"env.CHUTES_API_KEY\"}},\"think\":{\"provider\":\"openai-compatible\",\"model\":\"Qwen/Qwen3-Coder-30B-A3B-Instruct\",\"config\":{\"name\":\"chutes\",\"baseURL\":\"https://llm.chutes.ai/v1\",\"apiKey\":\"env.CHUTES_API_KEY\"}}}'"
+
+    "chat:google": "bun run chat --profile google",
+    "run:google": "bun run run --profile google",
+
+    "chat:groq": "bun run chat --profile groq",
+    "run:groq": "bun run run --profile groq",
+
+    "chat:chutes": "bun run chat --profile chutes",
+    "run:chutes": "bun run run --profile chutes"
   },
   "devDependencies": {
     "@ai-sdk/anthropic": "^2.0.6",
@@ -33,9 +39,11 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.17.3",
     "@types/glob": "^9.0.0",
+    "@types/js-yaml": "^4.0.9",
     "ai": "^5.0.22",
     "glob": "^11.0.3",
     "handlebars": "^4.7.8",
+    "js-yaml": "^4.1.0",
     "terminal-kit": "^3.1.2",
     "tslog": "^4.9.3",
     "turndown": "^7.2.1",

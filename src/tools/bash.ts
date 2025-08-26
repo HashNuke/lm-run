@@ -1,4 +1,4 @@
-import { tool } from "ai";
+import { tool, type ToolCallOptions } from "ai";
 import { z } from "zod";
 import { exec, spawn } from "child_process";
 import { promisify } from "util";
@@ -42,12 +42,15 @@ export const Bash = tool({
         "Set to true to run this command in the background. Use BashOutput to read the output later.",
       ),
   }),
-  execute: async ({
-    command,
-    timeout = 120000,
-    description,
-    run_in_background = false,
-  }) => {
+  execute: async (
+    {
+      command,
+      timeout = 120000,
+      description,
+      run_in_background = false,
+    },
+    toolCallOptions: ToolCallOptions
+  ) => {
     try {
       if (run_in_background) {
         const processId = `bg_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;

@@ -25,7 +25,7 @@ describe("model-utils", () => {
       const config = createModelsConfig("google", "gemini-2.5-flash");
       const description = describeModelsConfig(config);
 
-      expect(description).toBe("Single: google:gemini-2.5-flash");
+      expect(description).toBe("google:gemini-2.5-flash");
     });
 
     test("should describe multi-mode config", () => {
@@ -37,9 +37,9 @@ describe("model-utils", () => {
       const description = describeModelsConfig(config);
 
       expect(description).toBe(
-        "Models: groq/openai/gpt-oss-20b, " +
-        "google/gemini-2.5-flash, " +
-        "google/gemini-2.0-flash-thinking-exp"
+        "Models: groq:openai/gpt-oss-20b, " +
+        "google:gemini-2.5-flash, " +
+        "google:gemini-2.0-flash-thinking-exp"
       );
     });
   });

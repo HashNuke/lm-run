@@ -8,9 +8,16 @@ import type { SessionConfig } from "./src/types";
 import { logger } from "./src/logger";
 import { createModelsConfig } from "./src/model-utils";
 import { getFormattedProvidersList } from "./src/models-dev";
-import { substituteEnvVars, substituteEnvVarsInJsonString } from "./src/env-substitution";
 import { readFileSync } from "fs";
 import { join } from "path";
+import {
+  initializeConfig,
+  loadYamlConfig,
+  getProfileConfig,
+  profileToModelsConfig,
+  createSingleModelConfig,
+  generateProviderConfigJson,
+} from "./src/config";
 
 async function main() {
   // Parse arguments with new option-based structure
@@ -21,21 +28,18 @@ async function main() {
         type: "string",
         short: "p",
       },
-      provider: {
-        type: "string",
-        default: "google",
-      },
       model: {
         type: "string",
-        default: "gemini-2.0-flash-exp",
+        description: "Model in format provider:model (overrides profile)"
       },
-      "model-config": {
+      profile: {
         type: "string",
-        description: "JSON string for multi-model configuration"
+        default: "default",
+        description: "Configuration profile to use from config.yml"
       },
-      "provider-config": {
+      config: {
         type: "string",
-        description: "JSON string for provider configuration"
+        description: "Path to custom config file (default: ~/.lm-run/config.yml)"
       },
       yolo: {
         type: "boolean",
@@ -79,17 +83,16 @@ async function main() {
     allowPositionals: true,
   });
 
-  // Apply environment variable substitution to configuration values
-  const provider = substituteEnvVars(values.provider as string);
-  const model = substituteEnvVars(values.model as string);
-  const modelConfigJson = values["model-config"] ? substituteEnvVars(values["model-config"] as string) : undefined;
+  const model = values.model as string | undefined;
+  const modelConfig = values["model-config"] as string | undefined;
+  const profile = values.profile as string;
+  const configPath = values.config as string | undefined;
   const yolo = values.yolo as boolean;
   const allowTools = values.allow ? (values.allow as string).split(',').map(s => s.trim()) : undefined;
   const denyTools = values.deny ? (values.deny as string).split(',').map(s => s.trim()) : undefined;
-  const systemPrompt = values["system-prompt"] ? substituteEnvVars(values["system-prompt"] as string) : undefined;
-  const mcpConfig = values["mcp-config"] ? substituteEnvVars(values["mcp-config"] as string) : undefined;
-  const providerConfig = values["provider-config"] ? substituteEnvVars(values["provider-config"] as string) : undefined;
-  const promptFlag = values.p ? substituteEnvVars(values.p as string) : undefined;
+  const systemPrompt = values["system-prompt"] as string | undefined;
+  const mcpConfig = values["mcp-config"] as string | undefined;
+  const promptFlag = values.p as string | undefined;
 
   // Extract mode options
   const chatMode = values.chat as boolean;
@@ -117,55 +120,83 @@ async function main() {
     }
   }
 
-  // Provider validation is now handled by the dynamic loading system
+  // Validate mutual exclusivity of options
+  const optionCount = [model, modelConfig, profile !== 'default'].filter(Boolean).length;
+  if (optionCount > 1) {
+    console.error("Error: --model, --model-config, and --profile options are mutually exclusive");
+    console.error("Use either --model provider:model OR --model-config '{...}' OR --profile profilename");
+    process.exit(1);
+  }
+
+  // Initialize and load configuration
+  let yamlConfig;
+  try {
+    initializeConfig(configPath);
+    yamlConfig = loadYamlConfig();
+  } catch (error: any) {
+    console.error("Error loading config file:", error.message);
+    process.exit(1);
+  }
 
   // Create models configuration
   let models;
-  if (modelConfigJson) {
+  let providerConfig: string | undefined;
+  
+  if (modelConfig) {
+    // Parse JSON model configuration
     try {
-      // Parse the JSON configuration and substitute environment variables
-      const parsedConfig = substituteEnvVarsInJsonString(modelConfigJson);
-
-      // Validate the structure - either single model or multi-mode
-      const isSingleModel = typeof parsedConfig === 'object' &&
-                           'provider' in parsedConfig &&
-                           'model' in parsedConfig &&
-                           !('lite' in parsedConfig || 'work' in parsedConfig || 'think' in parsedConfig);
-
-      const isMultiMode = typeof parsedConfig === 'object' &&
-                         'lite' in parsedConfig &&
-                         'work' in parsedConfig &&
-                         'think' in parsedConfig &&
-                         parsedConfig.lite?.provider && parsedConfig.lite?.model &&
-                         parsedConfig.work?.provider && parsedConfig.work?.model &&
-                         parsedConfig.think?.provider && parsedConfig.think?.model;
-
-      if (isSingleModel || isMultiMode) {
-        models = parsedConfig;
-      } else {
-        console.error("Error: Invalid model-config JSON structure");
-        console.error("\nExpected single model format:");
-        console.error('  {"provider":"google","model":"gemini-2.0-flash"}');
-        console.error("\nOr multi-mode format:");
-        console.error('  {"lite":{"provider":"google","model":"gemini-2.0-flash"},');
-        console.error('   "work":{"provider":"google","model":"gemini-2.0-flash-exp"},');
-        console.error('   "think":{"provider":"google","model":"gemini-2.0-flash-thinking-exp"}}');
-        process.exit(1);
+      models = JSON.parse(modelConfig);
+      
+      // Validate the structure
+      if (!models.lite || !models.work || !models.think) {
+        throw new Error("Model config must include 'lite', 'work', and 'think' configurations");
+      }
+      
+      // Generate provider config if we have yamlConfig
+      if (yamlConfig) {
+        providerConfig = generateProviderConfigJson(models, yamlConfig);
       }
     } catch (error: any) {
-      console.error("Error: Invalid JSON in --model-config:", error.message);
+      console.error("Error: Invalid model-config JSON:", error.message);
       process.exit(1);
     }
+  } else if (model) {
+    // Single model override - use for all modes
+    if (yamlConfig) {
+      models = createSingleModelConfig(model, yamlConfig);
+      providerConfig = generateProviderConfigJson(models, yamlConfig);
+    } else {
+      // Fallback: parse model string manually and use createModelsConfig
+      const parts = model.split(':');
+      if (parts.length < 2) {
+        console.error("Error: Model must be in format provider:model");
+        process.exit(1);
+      }
+      const provider = parts[0];
+      const modelName = parts.slice(1).join(':'); // Handle models with colons
+      models = createModelsConfig(provider, modelName);
+    }
   } else {
-    // Use simple provider/model for all modes
-    models = createModelsConfig(provider, model);
+    // Use profile configuration
+    if (!yamlConfig) {
+      // No config file and no model specified - use defaults
+      models = createModelsConfig("google", "gemini-2.0-flash-exp");
+    } else {
+      try {
+        const profileConfig = getProfileConfig(profile, yamlConfig);
+        models = profileToModelsConfig(profileConfig, yamlConfig);
+        providerConfig = generateProviderConfigJson(models, yamlConfig);
+      } catch (error: any) {
+        console.error("Error:", error.message);
+        process.exit(1);
+      }
+    }
   }
 
   // Create session configuration
   const createSessionConfig = (sessionType: 'run' | 'stream' | 'chat', initialPrompt?: string): SessionConfig => ({
     sessionType,
     models,
-
     providerConfig,
     yolo,
     allowedTools: allowTools,

@@ -8,7 +8,8 @@ import { getModelsByMode } from "./models-by-mode";
 
 export function executeTurn(
   config: SessionConfig,
-  messages: ModelMessage[]
+  messages: ModelMessage[],
+  abortSignal: AbortSignal
 ): StreamTextResult<ToolSet, never> {
   const hasAllowedTools = toolRegistry.isYoloMode() || toolRegistry.getStats().allowed > 0;
   const modelsByMode = getModelsByMode();
@@ -17,6 +18,7 @@ export function executeTurn(
     model,
     messages,
     maxToolRoundtrips: 5,
+    abortSignal: abortSignal
   };
 
   if (hasAllowedTools) {

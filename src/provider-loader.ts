@@ -1,5 +1,6 @@
 import { logger } from './logger';
 import { getProviderInfo, getProviderInstallationInfo } from './models-dev';
+import { getConfig, getProviderPackage } from './config';
 
 // Cache for loaded providers to avoid re-importing
 const providerCache = new Map<string, any>();
@@ -18,9 +19,22 @@ export async function loadProvider(providerName: string): Promise<any> {
   }
 
   try {
-    // Get provider metadata from models.dev
-    const providerInfo = await getProviderInfo(providerName);
-    const packageName = providerInfo.npm;
+    // First try to get package name from YAML config
+    let packageName: string;
+    try {
+      const yamlConfig = getConfig();
+      if (yamlConfig) {
+        packageName = getProviderPackage(providerName, yamlConfig);
+      } else {
+        // Fallback to models.dev
+        const providerInfo = await getProviderInfo(providerName);
+        packageName = providerInfo.npm;
+      }
+    } catch (yamlError) {
+      // Fallback to models.dev if YAML config fails
+      const providerInfo = await getProviderInfo(providerName);
+      packageName = providerInfo.npm;
+    }
 
     logger.info(`Loading provider: ${providerName} from package: ${packageName}`);
 

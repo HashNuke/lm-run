@@ -2,7 +2,6 @@ import { customProvider } from 'ai';
 import type { ModelsConfig, ModelConfig } from "./types";
 import { loadProvider } from './provider-loader';
 import { logger } from './logger';
-import { substituteEnvVarsInJsonString, substituteEnvVarsInObject } from './env-substitution';
 
 let modelsByMode: any = null;
 
@@ -19,8 +18,8 @@ export async function initializeModelsByMode(
 
   if (providerConfig) {
     try {
-      config = substituteEnvVarsInJsonString(providerConfig);
-      logger.info('Parsed provider configuration with env substitution', { providers: Object.keys(config) });
+      config = JSON.parse(providerConfig);
+      logger.info('Parsed provider configuration', { providers: Object.keys(config) });
     } catch (error) {
       logger.error('Failed to parse provider configuration', { error, providerConfig });
       throw new Error(`Invalid provider configuration JSON: ${error}`);
@@ -56,9 +55,7 @@ export async function initializeModelsByMode(
     if (modelConfig.provider === 'openai-compatible') {
       // Special handling for openai-compatible providers
       const { createOpenAICompatible } = await import('@ai-sdk/openai-compatible');
-      // Apply environment variable substitution to the config
-      const processedConfig = modelConfig.config ? substituteEnvVarsInObject(modelConfig.config) : {};
-      const compatProvider = createOpenAICompatible(processedConfig);
+      const compatProvider = createOpenAICompatible(modelConfig.config || {});
       languageModels[mode] = compatProvider(modelConfig.model);
     } else {
       // Standard provider handling

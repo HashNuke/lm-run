@@ -13,7 +13,7 @@ export class UserOutputHandler implements OutputHandler {
   private currentFrame = 0;
 
   showTurnStart(): void {
-    process.stdout.write('🤖 ');
+    process.stdout.write('\n🤖 ');
     applyColor.assistantLabel('Assistant:');
     process.stdout.write(' ');
     this.startSpinner();
@@ -68,7 +68,7 @@ export class UserOutputHandler implements OutputHandler {
         if (isFirstChunk) {
           this.stopSpinner();
           process.stdout.write('\r\x1b[K'); // Clear current line
-          process.stdout.write('🤖 '); // Write robot emoji
+          process.stdout.write('\n🤖 '); // Write robot emoji with newline
           applyColor.assistantLabel('Assistant:'); // Write colored label
           process.stdout.write(' '); // Space after label
           isFirstChunk = false;

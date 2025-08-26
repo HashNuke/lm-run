@@ -71,7 +71,7 @@ export class UserInputHandler implements InputHandler {
       // Create colored prompt using theme colors
       const promptColor = getAnsiColor(theme.promptSymbol);
       const resetColor = '\x1b[0m';
-      const input = await this.rl.question(`${promptColor}>> ${resetColor}`);
+      const input = await this.rl.question(`\n${promptColor}>> ${resetColor}`);
 
       if (input.toLowerCase() === "exit" || input === "/exit") {
         return null;

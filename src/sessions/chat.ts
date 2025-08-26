@@ -115,24 +115,28 @@ async function startChat(config: SessionConfig): Promise<void> {
 
           const turnResult = executeTurn(config, messages, abortController.signal);
 
-          const [toolCalls, toolResults, response, finishReason, finalText] = await Promise.all([
-            turnResult.toolCalls,
-            turnResult.toolResults,
-            turnResult.response,
-            turnResult.finishReason,
-            turnResult.text
-          ]);
-
-          // Handle streaming if outputHandler supports it
+          // Handle streaming FIRST if outputHandler supports it
           let streamingUsed = false;
+          let finalText = '';
           if (outputHandler.streamOutput && turnResult.textStream) {
             await outputHandler.streamOutput(turnResult.textStream);
             streamingUsed = true;
-            // No need to output final text - streaming already displayed it
-          } else if (finalText && finalText.trim()) {
-            // Fallback: publish final text only if no streaming was used
-            await outputHandler.publishOutput({ role: 'assistant', content: finalText });
+            // Get final text after streaming is complete
+            finalText = await turnResult.text;
+          } else {
+            // No streaming support, get final text directly
+            finalText = await turnResult.text;
+            if (finalText && finalText.trim()) {
+              await outputHandler.publishOutput({ role: 'assistant', content: finalText });
+            }
           }
+
+          const [toolCalls, toolResults, response, finishReason] = await Promise.all([
+            turnResult.toolCalls,
+            turnResult.toolResults,
+            turnResult.response,
+            turnResult.finishReason
+          ]);
 
           // Check if response and messages exist
           if (!response || !response.messages) {

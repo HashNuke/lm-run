@@ -84,7 +84,6 @@ async function main() {
   });
 
   const model = values.model as string | undefined;
-  const modelConfig = values["model-config"] as string | undefined;
   const profile = values.profile as string;
   const configPath = values.config as string | undefined;
   const yolo = values.yolo as boolean;
@@ -120,11 +119,10 @@ async function main() {
     }
   }
 
-  // Validate mutual exclusivity of options
-  const optionCount = [model, modelConfig, profile !== 'default'].filter(Boolean).length;
-  if (optionCount > 1) {
-    console.error("Error: --model, --model-config, and --profile options are mutually exclusive");
-    console.error("Use either --model provider:model OR --model-config '{...}' OR --profile profilename");
+  // Validate mutual exclusivity of --model and --profile
+  if (model && profile !== 'default') {
+    console.error("Error: --model and --profile options are mutually exclusive");
+    console.error("Use either --model provider:model OR --profile profilename");
     process.exit(1);
   }
 
@@ -142,25 +140,7 @@ async function main() {
   let models;
   let providerConfig: string | undefined;
   
-  if (modelConfig) {
-    // Parse JSON model configuration
-    try {
-      models = JSON.parse(modelConfig);
-      
-      // Validate the structure
-      if (!models.lite || !models.work || !models.think) {
-        throw new Error("Model config must include 'lite', 'work', and 'think' configurations");
-      }
-      
-      // Generate provider config if we have yamlConfig
-      if (yamlConfig) {
-        providerConfig = generateProviderConfigJson(models, yamlConfig);
-      }
-    } catch (error: any) {
-      console.error("Error: Invalid model-config JSON:", error.message);
-      process.exit(1);
-    }
-  } else if (model) {
+  if (model) {
     // Single model override - use for all modes
     if (yamlConfig) {
       models = createSingleModelConfig(model, yamlConfig);

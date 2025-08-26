@@ -1,7 +1,8 @@
 import type { OutputHandler } from "../types";
-import type { ModelMessage } from "ai";
+import type { ModelMessage, ToolCallPart, ToolResultPart } from "ai";
 import { terminal as term } from 'terminal-kit';
 import { applyColor } from '../theme';
+import { formatToolInitial, formatToolResult } from './user-output/index.js';
 
 /**
  * UserOutputHandler - Formatted output for interactive user
@@ -11,6 +12,11 @@ export class UserOutputHandler implements OutputHandler {
   private currentStreamingLine: number | null = null;
   private spinnerInterval: NodeJS.Timeout | null = null;
   private currentFrame = 0;
+  
+  // Tool call state management
+  private activeToolCalls: ToolCallPart[] = [];
+  private toolCallResults: Map<string, ToolResultPart> = new Map();
+  private toolCallsStarted: boolean = false;
 
   showTurnStart(): void {
     process.stdout.write('\n🤖 ');
@@ -162,16 +168,12 @@ export class UserOutputHandler implements OutputHandler {
         }
       }
 
-      // Display tool calls
+      // Display tool calls with new formatting
       if (toolCalls.length > 0) {
         if (hasText) {
           console.log('');
         }
-        console.log(`🔧 Tool Calls:`);
-        toolCalls.forEach((toolCall, index) => {
-          const args = this.formatToolArgs(toolCall.input || toolCall.args);
-          console.log(`  ${index + 1}. ${toolCall.toolName}(args: ${args})`);
-        });
+        this.displayToolCalls(toolCalls as ToolCallPart[]);
       }
 
       console.log('');
@@ -183,70 +185,62 @@ export class UserOutputHandler implements OutputHandler {
 
   private displayToolMessage(message: any): void {
     if (Array.isArray(message.content)) {
-      const results = message.content;
+      const results = message.content as ToolResultPart[];
       if (results.length > 0) {
-        console.log(`✅ Tool Results:`);
-        results.forEach((result, index) => {
-          const summary = this.formatToolResult(result);
-          console.log(`  ${index + 1}. ${result.toolName || 'unknown'} → ${summary}`);
+        // Update tool call results and re-render
+        results.forEach(result => {
+          this.updateToolCallResult(result);
         });
-        console.log('');
       }
     }
   }
 
-  private formatToolArgs(args: any): string {
-    try {
-      return JSON.stringify(args);
-    } catch {
-      return String(args);
+  // Show initial tool calls with spinners
+  private displayToolCalls(toolCalls: ToolCallPart[]): void {
+    this.activeToolCalls = toolCalls;
+    this.toolCallResults.clear();
+    
+    // Save cursor position before tool calls block
+    process.stdout.write('\x1b[s');
+    this.toolCallsStarted = true;
+    
+    // Render all tool calls with spinners
+    this.renderToolCallsBlock();
+  }
+  
+  // Update when tool result comes in
+  private updateToolCallResult(toolResult: ToolResultPart): void {
+    this.toolCallResults.set(toolResult.toolCallId, toolResult);
+    
+    // Re-render entire block
+    if (this.toolCallsStarted) {
+      // Restore cursor to start of tool calls block
+      process.stdout.write('\x1b[u');
+      // Clear from cursor to end of screen
+      process.stdout.write('\x1b[0J');
+      // Re-render with updated results
+      this.renderToolCallsBlock();
+      
+      // Check if all tools are complete
+      if (this.toolCallResults.size === this.activeToolCalls.length) {
+        this.toolCallsStarted = false;
+        console.log(''); // Add extra line after all tools complete
+      }
     }
   }
-
-  private formatToolResult(result: any): string {
-    let resultText = '';
-
-    // Handle AI SDK ToolResultPart structure with output property
-    if (result.output) {
-      const output = result.output;
-
-      if (output.type === 'text') {
-        resultText = output.value || '';
-      } else if (output.type === 'json') {
-        resultText = JSON.stringify(output.value, null, 2);
-      } else if (output.type === 'error-text') {
-        resultText = `ERROR: ${output.value}`;
-      } else if (output.type === 'error-json') {
-        resultText = `ERROR: ${JSON.stringify(output.value)}`;
-      } else if (output.type === 'content') {
-        // Handle content array
-        const contentParts = output.value || [];
-        resultText = contentParts
-          .filter(part => part.type === 'text')
-          .map(part => part.text)
-          .join(' ');
+  
+  private renderToolCallsBlock(): void {
+    // For each tool call, show spinner or result
+    for (const toolCall of this.activeToolCalls) {
+      const result = this.toolCallResults.get(toolCall.toolCallId);
+      if (result) {
+        // Show completed tool with multi-line result
+        console.log(formatToolResult(toolCall, result));
       } else {
-        resultText = JSON.stringify(output);
+        // Show spinner with input preview
+        console.log(formatToolInitial(toolCall));
       }
-    } else if (result.result) {
-      // Fallback for other structures
-      if (typeof result.result === 'string') {
-        resultText = result.result;
-      } else {
-        resultText = JSON.stringify(result.result);
-      }
-    } else if (result.content) {
-      resultText = String(result.content);
-    } else {
-      resultText = JSON.stringify(result);
     }
-
-    // Truncate long results
-    if (resultText.length > 100) {
-      return resultText.substring(0, 100) + '...';
-    }
-
-    return resultText;
   }
 
   close(): void {

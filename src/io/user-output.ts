@@ -27,14 +27,17 @@ export class UserOutputHandler implements OutputHandler {
         process.stdout.write("∙∙∙");
       } else if (this.currentFrame === 1 || this.currentFrame === 5) { // Yellow
         term.colorRgb(234, 179, 8)("●");
+        term.defaultColor();
         process.stdout.write("∙∙");
       } else if (this.currentFrame === 2 || this.currentFrame === 4) { // Teal
         process.stdout.write("∙");
         term.colorRgb(20, 184, 166)("●");
+        term.defaultColor();
         process.stdout.write("∙");
       } else if (this.currentFrame === 3) { // Purple
         process.stdout.write("∙∙");
         term.colorRgb(217, 70, 239)("●");
+        term.defaultColor();
       }
       
       this.currentFrame = (this.currentFrame + 1) % 8;
@@ -45,17 +48,18 @@ export class UserOutputHandler implements OutputHandler {
     this.spinnerInterval = setInterval(render, interval);
   }
 
-  private stopSpinner(): void {
+  public stopSpinner(): void {
     if (this.spinnerInterval) {
       clearInterval(this.spinnerInterval);
       this.spinnerInterval = null;
     }
+    // Reset terminal color to prevent color bleed into subsequent output
+    term.defaultColor();
   }
 
   async streamOutput(textStream: AsyncIterable<string>): Promise<void> {
     if (!textStream) return;
     
-    let accumulatedText = '';
     let isFirstChunk = true;
     
     try {
@@ -64,20 +68,20 @@ export class UserOutputHandler implements OutputHandler {
         if (isFirstChunk) {
           this.stopSpinner();
           process.stdout.write('\r\x1b[K'); // Clear current line
+          process.stdout.write('🤖 Assistant: '); // Write prefix once
           isFirstChunk = false;
         }
         
-        // Each chunk is an incremental piece, accumulate it
-        accumulatedText += chunk;
-        
-        // Clear the current line and rewrite with accumulated text
-        process.stdout.write('\r\x1b[K'); // Clear current line
-        process.stdout.write(`🤖 Assistant: ${accumulatedText}`);
+        // Just write the new chunk content
+        process.stdout.write(chunk);
       }
       
       // Add newline after streaming is complete
       console.log('');
       this.currentStreamingLine = null;
+      
+      // Ensure spinner is always stopped after streaming
+      this.stopSpinner();
       
     } catch (error) {
       console.error('Error during streaming:', error);
@@ -133,6 +137,9 @@ export class UserOutputHandler implements OutputHandler {
   }
 
   private displayAssistantMessage(message: any): void {
+    // Stop spinner if it's still running (fallback case when no streaming)
+    this.stopSpinner();
+    
     // Skip assistant header since it's shown at turn start
     // Display assistant text content
     if (typeof message.content === 'string') {

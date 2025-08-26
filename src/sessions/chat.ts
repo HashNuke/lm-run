@@ -68,11 +68,20 @@ async function startChat(config: SessionConfig): Promise<void> {
       // Add user message to conversation
       messages.push({ role: "user", content: input });
 
+      // Pause input during AI processing
+      if ('pauseInput' in inputHandler) {
+        (inputHandler as any).pauseInput();
+      }
+
       let maxTurns = 20;
 
       while (turnCount < maxTurns) {
         turnCount++;
         logger.info(`Turn ${turnCount}`, { messageCount: messages.length });
+
+        // Create abort controller for this turn
+        const abortController = new AbortController();
+        let escapeDetectionEnabled = false;
 
         try {
           output.showProcessing(config.sessionType);
@@ -82,7 +91,24 @@ async function startChat(config: SessionConfig): Promise<void> {
             (outputHandler as any).showTurnStart();
           }
 
-          const turnResult = executeTurn(config, messages);
+          // Enable ESC key detection AFTER spinner is shown
+          if ('enableEscapeDetection' in inputHandler) {
+            (inputHandler as any).enableEscapeDetection(() => {
+              // Stop the spinner and show static dots
+              if ('stopSpinner' in outputHandler) {
+                (outputHandler as any).stopSpinner();
+                // Clear the current line and show the static dots with red interruption message
+                process.stdout.write('\r\x1b[K'); // Clear current line
+                process.stdout.write('🤖 Assistant: ∙∙∙\n'); // Show static dots
+                process.stdout.write('\x1b[31mUser interrupted\x1b[0m\n'); // Red text
+              }
+              abortController.abort('User pressed ESC');
+            });
+            escapeDetectionEnabled = true;
+            logger.info('ESC key detection enabled for turn', { turn: turnCount });
+          }
+
+          const turnResult = executeTurn(config, messages, abortController.signal);
 
           const [toolCalls, toolResults, response, finishReason, finalText] = await Promise.all([
             turnResult.toolCalls,
@@ -154,17 +180,34 @@ async function startChat(config: SessionConfig): Promise<void> {
           }
 
         } catch (error: any) {
-          output.showError(error);
-          logger.error("Error generating response", { error: error.message, turn: turnCount });
-          await recordTranscriptError(config, error);
-          messages.pop(); // Remove user message on error
-          break;
+          // Check if it was aborted by user
+          if (abortController.signal.aborted) {
+            logger.info("Turn aborted by user", { turn: turnCount });
+            // Don't show error, just break from inner loop
+            break;
+          } else {
+            output.showError(error);
+            logger.error("Error generating response", { error: error.message, turn: turnCount });
+            await recordTranscriptError(config, error);
+            messages.pop(); // Remove user message on error
+            break;
+          }
+        } finally {
+          // Disable ESC detection after turn completes
+          if (escapeDetectionEnabled && 'disableEscapeDetection' in inputHandler) {
+            (inputHandler as any).disableEscapeDetection();
+          }
         }
       }
 
       output.showTurnInfo(turnCount, maxTurns);
       if (turnCount >= maxTurns) {
         logger.warn(`Reached maximum turns (${maxTurns}), ending conversation`);
+      }
+
+      // Resume input after AI processing completes
+      if ('resumeInput' in inputHandler) {
+        (inputHandler as any).resumeInput();
       }
     }
   } finally {

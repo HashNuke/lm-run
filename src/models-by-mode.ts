@@ -26,12 +26,27 @@ export async function initializeModelsByMode(
     }
   }
 
+  // Import YAML config helper to check provider packages
+  const { getConfig, getProviderPackage } = await import('./config');
+  const yamlConfig = getConfig();
+
+  // Helper function to check if a provider uses openai-compatible package
+  const isOpenAICompatible = (providerName: string): boolean => {
+    if (!yamlConfig) return false;
+    try {
+      const packageName = getProviderPackage(providerName, yamlConfig);
+      return packageName === '@ai-sdk/openai-compatible';
+    } catch {
+      return false;
+    }
+  };
+
   // Get unique providers needed (excluding openai-compatible which is handled separately)
   const uniqueProviders = new Set([
     models.lite.provider,
     models.work.provider,
     models.think.provider
-  ].filter(provider => provider !== 'openai-compatible'));
+  ].filter(provider => !isOpenAICompatible(provider)));
 
   // Load all required providers
   const providers: Record<string, any> = {};
@@ -52,9 +67,10 @@ export async function initializeModelsByMode(
   const languageModels: Record<string, any> = {};
   
   for (const [mode, modelConfig] of Object.entries(models) as [keyof ModelsConfig, ModelConfig][]) {
-    if (modelConfig.provider === 'openai-compatible') {
+    if (isOpenAICompatible(modelConfig.provider)) {
       // Special handling for openai-compatible providers
       const { createOpenAICompatible } = await import('@ai-sdk/openai-compatible');
+      logger.info(`Creating openai-compatible provider for ${mode}`, { provider: modelConfig.provider, config: modelConfig.config });
       const compatProvider = createOpenAICompatible(modelConfig.config || {});
       languageModels[mode] = compatProvider(modelConfig.model);
     } else {

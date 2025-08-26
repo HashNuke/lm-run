@@ -1,6 +1,7 @@
 import type { OutputHandler } from "../types";
 import type { ModelMessage } from "ai";
 import { terminal as term } from 'terminal-kit';
+import { applyColor } from '../theme';
 
 /**
  * UserOutputHandler - Formatted output for interactive user
@@ -12,7 +13,9 @@ export class UserOutputHandler implements OutputHandler {
   private currentFrame = 0;
 
   showTurnStart(): void {
-    process.stdout.write(`🤖 Assistant: `);
+    process.stdout.write('🤖 ');
+    applyColor.assistantLabel('Assistant:');
+    process.stdout.write(' ');
     this.startSpinner();
   }
 
@@ -25,19 +28,16 @@ export class UserOutputHandler implements OutputHandler {
       
       if (this.currentFrame === 0 || this.currentFrame === 6 || this.currentFrame === 7) {
         process.stdout.write("∙∙∙");
-      } else if (this.currentFrame === 1 || this.currentFrame === 5) { // Yellow
-        term.colorRgb(234, 179, 8)("●");
-        term.defaultColor();
+      } else if (this.currentFrame === 1 || this.currentFrame === 5) {
+        applyColor.spinnerColor1("●");
         process.stdout.write("∙∙");
-      } else if (this.currentFrame === 2 || this.currentFrame === 4) { // Teal
+      } else if (this.currentFrame === 2 || this.currentFrame === 4) {
         process.stdout.write("∙");
-        term.colorRgb(20, 184, 166)("●");
-        term.defaultColor();
+        applyColor.spinnerColor2("●");
         process.stdout.write("∙");
-      } else if (this.currentFrame === 3) { // Purple
+      } else if (this.currentFrame === 3) {
         process.stdout.write("∙∙");
-        term.colorRgb(217, 70, 239)("●");
-        term.defaultColor();
+        applyColor.spinnerColor3("●");
       }
       
       this.currentFrame = (this.currentFrame + 1) % 8;
@@ -68,7 +68,9 @@ export class UserOutputHandler implements OutputHandler {
         if (isFirstChunk) {
           this.stopSpinner();
           process.stdout.write('\r\x1b[K'); // Clear current line
-          process.stdout.write('🤖 Assistant: '); // Write prefix once
+          process.stdout.write('🤖 '); // Write robot emoji
+          applyColor.assistantLabel('Assistant:'); // Write colored label
+          process.stdout.write(' '); // Space after label
           isFirstChunk = false;
         }
         

@@ -1,5 +1,6 @@
 import * as readline from "readline/promises";
 import type { InputHandler } from "../types";
+import { getAnsiColor, theme } from '../theme';
 
 /**
  * UserInputHandler - Interactive input from user via stdin
@@ -67,7 +68,10 @@ export class UserInputHandler implements InputHandler {
 
   async readInput(): Promise<string | null> {
     try {
-      const input = await this.rl.question(">> ");
+      // Create colored prompt using theme colors
+      const promptColor = getAnsiColor(theme.promptSymbol);
+      const resetColor = '\x1b[0m';
+      const input = await this.rl.question(`${promptColor}>> ${resetColor}`);
 
       if (input.toLowerCase() === "exit" || input === "/exit") {
         return null;

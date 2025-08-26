@@ -16,6 +16,7 @@ import { handleSlashCommand } from "../slash-commands";
 import { displayChatIntro } from "../utils";
 import { createInitMessages } from './utils';
 import { createOutputHelpers } from '../io/helpers';
+import { getAnsiColor, theme, applyColor } from '../theme';
 
 async function startChat(config: SessionConfig): Promise<void> {
   const { inputHandler, outputHandler } = SessionFactory.createSession(
@@ -97,10 +98,14 @@ async function startChat(config: SessionConfig): Promise<void> {
               // Stop the spinner and show static dots
               if ('stopSpinner' in outputHandler) {
                 (outputHandler as any).stopSpinner();
-                // Clear the current line and show the static dots with red interruption message
+                // Clear the current line and show the static dots with themed interruption message
                 process.stdout.write('\r\x1b[K'); // Clear current line
-                process.stdout.write('🤖 Assistant: ∙∙∙\n'); // Show static dots
-                process.stdout.write('\x1b[31mUser interrupted\x1b[0m\n'); // Red text
+                process.stdout.write('🤖 '); // Robot emoji
+                applyColor.assistantLabel('Assistant:'); // Colored label
+                process.stdout.write(' ∙∙∙\n'); // Static dots
+                const interruptedColor = getAnsiColor(theme.userInterrupted);
+                const resetColor = '\x1b[0m';
+                process.stdout.write(`${interruptedColor}User interrupted${resetColor}\n`);
               }
               abortController.abort('User pressed ESC');
             });

@@ -15,7 +15,7 @@ import {
 } from "../transcript";
 import { handleSlashCommand } from "../slash-commands";
 import { createInitMessages } from './utils';
-import { getAnsiColor, theme, applyColor } from '../theme';
+import { theme } from '../theme';
 import { describeModelsConfig } from '../model-utils';
 
 async function startChat(config: SessionConfig): Promise<void> {
@@ -27,13 +27,16 @@ async function startChat(config: SessionConfig): Promise<void> {
   );
 
   try {
-    const model = await setup(config, outputHandlers[0]); // Use first handler for setup
+    const setupResult = await setup(config);
+    const model = setupResult.model;
 
     const context = {
       sessionId,
       sessionType: config.sessionType,
       transcriptPaths,
       models: describeModelsConfig(config.models),
+      mcpStatus: setupResult.setupInfo.mcpStatus,
+      toolConfig: setupResult.setupInfo.toolConfig,
     };
 
     // Initialize all handlers
@@ -77,7 +80,7 @@ async function startChat(config: SessionConfig): Promise<void> {
         }
         if (commandResult.shouldExit) {
           logger.info("Session ended by exit command");
-          return;
+          break;
         }
         continue;
       }
@@ -96,6 +99,7 @@ async function startChat(config: SessionConfig): Promise<void> {
       }
 
       let maxTurns = 20;
+      let turnWasAborted = false;
 
       while (turnCount < maxTurns) {
         turnCount++;
@@ -118,14 +122,12 @@ async function startChat(config: SessionConfig): Promise<void> {
               for (const handler of outputHandlers) {
                 if ('stopSpinner' in handler && typeof handler.stopSpinner === 'function') {
                   handler.stopSpinner();
-                  // Clear the current line and show the static dots with themed interruption message
-                  process.stdout.write('\r\x1b[K'); // Clear current line
-                  process.stdout.write('🤖 '); // Robot emoji
-                  applyColor.assistantLabel('Assistant:'); // Colored label
-                  process.stdout.write(' ∙∙∙\n'); // Static dots
-                  const interruptedColor = getAnsiColor(theme.userInterrupted);
-                  const resetColor = '\x1b[0m';
-                  process.stdout.write(`${interruptedColor}User interrupted${resetColor}\n`);
+                }
+                if ('handleInterruption' in handler && typeof handler.handleInterruption === 'function') {
+                  handler.handleInterruption();
+                } else {
+                  // Fallback for handlers that don't have handleInterruption method
+                  handler.handleOutput('User interrupted');
                 }
               }
               abortController.abort('User pressed ESC');
@@ -195,6 +197,7 @@ async function startChat(config: SessionConfig): Promise<void> {
           // Check if it was aborted by user
           if (abortController.signal.aborted) {
             logger.info("Turn aborted by user", { turn: turnCount });
+            turnWasAborted = true;
             // Don't show error, just break from inner loop
             break;
           } else {
@@ -226,6 +229,18 @@ async function startChat(config: SessionConfig): Promise<void> {
       // Resume input after AI processing completes
       if ('resumeInput' in inputHandler) {
         (inputHandler as any).resumeInput();
+      }
+
+      // If turn was aborted by ESC, handle abort cleanup
+      if (turnWasAborted) {
+        await Promise.all(
+          outputHandlers.map(handler => {
+            if ('handleAbortTurn' in handler && typeof handler.handleAbortTurn === 'function') {
+              handler.handleAbortTurn();
+            }
+          })
+        );
+        turnWasAborted = false; // Reset for next iteration
       }
     }
   } finally {

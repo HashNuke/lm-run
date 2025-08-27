@@ -14,7 +14,7 @@ export class LogHandler extends BaseOutputHandler {
   /**
    * Process a complete turn result for logging
    */
-  async handleStreamResult(turnResult: StreamTextResult<ToolSet, never>): Promise<void> {
+  override async handleStreamResult(turnResult: StreamTextResult<ToolSet, never>): Promise<void> {
     // Process fullStream for logging
     for await (const part of turnResult.fullStream) {
       switch (part.type) {
@@ -41,6 +41,12 @@ export class LogHandler extends BaseOutputHandler {
           });
           break;
 
+        case 'tool-error':
+          //todo
+          break;
+        case 'text':
+          //todo
+          break;
         case 'finish':
           if (part.totalUsage) {
             // Log usage stats with the final message if available

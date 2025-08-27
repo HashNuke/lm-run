@@ -4,6 +4,7 @@ import { terminal as term } from 'terminal-kit';
 import { applyColor } from '../theme';
 import { formatToolInitial, formatToolResult } from './user-output/index.js';
 import { BaseOutputHandler } from './base-output-handler';
+import { renderSpinnerFrame } from '../spinner';
 
 /**
  * UserOutputHandler - Formatted output for interactive user
@@ -12,7 +13,7 @@ import { BaseOutputHandler } from './base-output-handler';
 export class UserOutputHandler extends BaseOutputHandler {
   private currentStreamingLine: number | null = null;
   private spinnerInterval: NodeJS.Timeout | null = null;
-  private currentFrame = 0;
+  private spinnerStartTime: number = 0;
 
   // Tool call state management
   private activeToolCalls: ToolCallPart[] = [];
@@ -20,12 +21,69 @@ export class UserOutputHandler extends BaseOutputHandler {
   private toolCallsStarted: boolean = false;
 
   intro(context: SessionContext): void {
-    if (context.models) {
-      this.handleOutput(`👋 Interactive chat mode with ${context.models}.`);
+    // Skip intro for stream mode (it handles its own output)
+    if (context.sessionType === 'stream') {
+      return;
     }
-    this.handleOutput("🚪 Type 'exit', '/exit', or Ctrl+C to quit.");
-    this.handleOutput("🛟 Utility commands: /help\n");
-    
+
+    // Model information
+    if (context.models) {
+      this.handleOutput(`🤖 Models: ${context.models}`);
+    }
+
+    // MCP status
+    if (context.mcpStatus) {
+      if (context.mcpStatus.connected.length > 0) {
+        this.handleOutput(`✅ Connected to MCP servers: ${context.mcpStatus.connected.join(', ')}`);
+      }
+      if (context.mcpStatus.failed.length > 0) {
+        this.handleOutput(`⚠️ Failed to connect to MCP servers: ${context.mcpStatus.failed.join(', ')}`);
+      }
+      if (context.mcpStatus.initializationError) {
+        this.handleOutput(`⚠️ MCP initialization failed: ${context.mcpStatus.initializationError}`);
+      }
+    }
+
+    // Tool configuration
+    if (context.toolConfig) {
+      const { total, allowed, yoloMode, allowedTools, validation } = context.toolConfig;
+      
+      // Tool validation warnings/errors
+      if (validation) {
+        if (validation.invalid.length > 0) {
+          this.handleOutput(`⚠️ Invalid tools: ${validation.invalid.join(', ')}`);
+          for (const error of validation.errors) {
+            this.handleOutput(`   - ${error}`);
+          }
+        }
+        if (validation.warnings.length > 0) {
+          for (const warning of validation.warnings) {
+            this.handleOutput(`ℹ️ ${warning}`);
+          }
+        }
+      }
+
+      // Tool status
+      const toolMessage = `🛠️ Tools available: ${total} - ${yoloMode ? 'all allowed' : `${allowed} allowed`}`;
+      this.handleOutput(toolMessage);
+
+      if (yoloMode) {
+        this.handleOutput("🚀 YOLO mode enabled - all tools are allowed!");
+      } else if (allowed > 0) {
+        this.handleOutput(`✅ Tools enabled: ${allowedTools?.join(', ') || 'none'}`);
+        this.handleOutput("✅ Function calling is enabled for the model.\n");
+      } else {
+        this.handleOutput("⚠️ No tools are currently allowed\n");
+      }
+    }
+
+    // Session-specific intro messages
+    if (context.sessionType === 'chat') {
+      this.handleOutput(`👋 Interactive chat mode.`);
+      this.handleOutput("🚪 Type 'exit', '/exit', or Ctrl+C to quit.");
+      this.handleOutput("🛟 Utility commands: /help\n");
+    }
+
     // Show transcript paths if available
     if (context.transcriptPaths) {
       this.handleOutput(`Transcript (HTML): ${context.transcriptPaths.htmlPath}`);
@@ -34,15 +92,34 @@ export class UserOutputHandler extends BaseOutputHandler {
     }
   }
 
-  handleError(error: any): void {
+  override handleError(error: any): void {
     const errorMessage = error.message || "An unknown error occurred";
     this.handleOutput(`\nError generating response: ${errorMessage}\n`);
   }
 
-  handleTurnStart(): void {
-    process.stdout.write('\n🤖 ');
+  handleInterruption(): void {
+    // Clear the current line and show the static dots with themed interruption message
+    process.stdout.write('\r\x1b[K'); // Clear current line
+    process.stdout.write('🤖 '); // Robot emoji
+    applyColor.assistantLabel('Assistant:'); // Colored label
+    process.stdout.write(' ∙∙∙\n'); // Static dots
+    applyColor.userInterrupted('User interrupted');
+    process.stdout.write('\n');
+  }
+
+  handleAbortTurn(): void {
+    // Add explicit newline to help terminal state after aborted turn
+    process.stdout.write('\n');
+  }
+
+  override handleTurnStart(): void {
+    process.stdout.write('\n');
+    // Write spinner first (3 dots)
+    process.stdout.write('∙∙∙');
+    process.stdout.write(' ');
     applyColor.assistantLabel('Assistant:');
     process.stdout.write(' ');
+    // Start spinner animation after initial display
     this.startSpinner();
   }
 
@@ -60,31 +137,22 @@ export class UserOutputHandler extends BaseOutputHandler {
   }
 
   private startSpinner(): void {
+    this.spinnerStartTime = Date.now();
     const interval = 120;
 
     const render = () => {
-      // Move cursor back 3 positions to overwrite the spinner
-      process.stdout.write('\b\b\b'); // Move back 3 characters
-
-      if (this.currentFrame === 0 || this.currentFrame === 6 || this.currentFrame === 7) {
-        process.stdout.write("∙∙∙");
-      } else if (this.currentFrame === 1 || this.currentFrame === 5) {
-        applyColor.spinnerColor1("●");
-        process.stdout.write("∙∙");
-      } else if (this.currentFrame === 2 || this.currentFrame === 4) {
-        process.stdout.write("∙");
-        applyColor.spinnerColor2("●");
-        process.stdout.write("∙");
-      } else if (this.currentFrame === 3) {
-        process.stdout.write("∙∙");
-        applyColor.spinnerColor3("●");
-      }
-
-      this.currentFrame = (this.currentFrame + 1) % 8;
+      // Calculate cursor position: move to start of line and forward to spinner position
+      // The spinner is at the beginning of the line before "Assistant:"
+      process.stdout.write('\r'); // Move to start of line
+      
+      // Use the stateless renderSpinnerFrame function
+      renderSpinnerFrame(this.spinnerStartTime, interval);
+      
+      // Move cursor forward past spinner and space to Assistant label position
+      process.stdout.write(' ');
+      applyColor.assistantLabel('Assistant:');
+      process.stdout.write(' ');
     };
-
-    // Start with initial spinner
-    process.stdout.write("∙∙∙");
     this.spinnerInterval = setInterval(render, interval);
   }
 
@@ -93,20 +161,25 @@ export class UserOutputHandler extends BaseOutputHandler {
     if (!textStream) return;
 
     let isFirstChunk = true;
+    let hasContent = false;
 
     try {
       for await (const chunk of textStream) {
-        // Stop spinner on first chunk and clear the line
+        // On first chunk, replace spinner with robot emoji
         if (isFirstChunk) {
           this.stopSpinner();
+          // Clear current line and rewrite with robot emoji
           process.stdout.write('\r\x1b[K'); // Clear current line
-          process.stdout.write('\n🤖 '); // Write robot emoji with newline
+          process.stdout.write('🤖 '); // Write robot emoji (no newline)
           applyColor.assistantLabel('Assistant:'); // Write colored label
           process.stdout.write(' '); // Space after label
           isFirstChunk = false;
         }
 
         // Just write the new chunk content
+        if (chunk.trim()) {
+          hasContent = true;
+        }
         process.stdout.write(chunk);
       }
 
@@ -339,7 +412,7 @@ export class UserOutputHandler extends BaseOutputHandler {
     }
   }
 
-  close(): void {
+  override close(): void {
     // Stop spinner if still running
     this.stopSpinner();
   }

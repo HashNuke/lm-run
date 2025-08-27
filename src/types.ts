@@ -9,11 +9,33 @@ export type TranscriptPaths = {
   jsonlPath: string; htmlPath: string
 }
 
+export interface MCPStatus {
+  connected: string[];
+  failed: string[];
+  initializationError?: string;
+}
+
+export interface ToolValidation {
+  invalid: string[];
+  errors: string[];
+  warnings: string[];
+}
+
+export interface ToolConfig {
+  total: number;
+  allowed: number;
+  yoloMode: boolean;
+  allowedTools?: string[];
+  validation?: ToolValidation;
+}
+
 export interface SessionContext {
   sessionId: string;
   sessionType: SessionType;
   transcriptPaths?: TranscriptPaths;
   models?: string;
+  mcpStatus?: MCPStatus;
+  toolConfig?: ToolConfig;
   [key: string]: any;
 }
 
@@ -23,6 +45,7 @@ export interface OutputHandler {
   handleTurnStart(): void | Promise<void>;
   handleStreamResult(turnResult: StreamTextResult<ToolSet, never>): Promise<void>;
   handleError(error: any): void | Promise<void>;
+  handleInterruption?(): void | Promise<void>;
   close(): void;
 }
 

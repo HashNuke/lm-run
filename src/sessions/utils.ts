@@ -5,8 +5,8 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 
 export function displayTranscriptPaths(outputHandler: OutputHandler, transcriptPaths: TranscriptPaths) {
-  outputHandler.publishOutput(`Transcript (HTML): ${transcriptPaths.htmlPath}`);
-  outputHandler.publishOutput(`Transcript (JSONL): ${transcriptPaths.jsonlPath}`);
+  outputHandler.handleOutput(`Transcript (HTML): ${transcriptPaths.htmlPath}`);
+  outputHandler.handleOutput(`Transcript (JSONL): ${transcriptPaths.jsonlPath}`);
 }
 
 export function createInitMessages(config: SessionConfig): ModelMessage[] {

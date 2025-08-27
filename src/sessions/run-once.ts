@@ -8,6 +8,7 @@ import {
   initializeTranscript,
 } from "../transcript";
 import { createInitMessages } from './utils';
+import { describeModelsConfig } from '../model-utils';
 
 async function runOnce(config: SessionConfig): Promise<void> {
   const transcriptPaths = await initializeTranscript(config);
@@ -16,12 +17,16 @@ async function runOnce(config: SessionConfig): Promise<void> {
   const { outputHandlers } = SessionFactory.createSession(config.sessionType, sessionId);
 
   try {
-    const model = await setup(config, outputHandlers[0]); // Use first handler for setup
+    const setupResult = await setup(config);
+    const model = setupResult.model;
 
     const context = {
       sessionId,
       sessionType: config.sessionType,
       transcriptPaths,
+      models: describeModelsConfig(config.models),
+      mcpStatus: setupResult.setupInfo.mcpStatus,
+      toolConfig: setupResult.setupInfo.toolConfig,
     };
 
     // Initialize all handlers

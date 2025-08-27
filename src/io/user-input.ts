@@ -16,6 +16,13 @@ export class UserInputHandler implements InputHandler {
     this.rl = readline.createInterface({
       input: process.stdin,
       output: process.stdout,
+      terminal: true,
+    });
+    
+    // Handle SIGINT at the readline level to exit gracefully
+    this.rl.on('SIGINT', () => {
+      console.log('\nGoodbye!');
+      process.exit(0);
     });
   }
 

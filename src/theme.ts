@@ -14,6 +14,9 @@ export const theme = {
   // Tool name color
   toolName: '#fb923c',         // orange-400
 
+  // Reasoning text color
+  reasoning: '#a8a29e',        // stone-400 (gray for reasoning)
+
   // Spinner animation colors
   spinnerColor1: '#fde047',    // yellow-300
   spinnerColor2: '#5eead4',    // teal-300
@@ -71,6 +74,12 @@ export const applyColor = {
 
   spinnerColor3: (text: string) => {
     const rgb = hexToRgb(theme.spinnerColor3);
+    term.colorRgb(rgb.r, rgb.g, rgb.b)(text);
+    term.defaultColor();
+  },
+
+  reasoning: (text: string) => {
+    const rgb = hexToRgb(theme.reasoning);
     term.colorRgb(rgb.r, rgb.g, rgb.b)(text);
     term.defaultColor();
   },

@@ -21,9 +21,9 @@ export class OutputHelpers {
    * Display tool execution with optional hint
    */
   showToolExecution(toolName: string, hint?: string) {
-    this.outputHandler.publishOutput(`[Tool] ${toolName}`);
+    this.outputHandler.handleOutput(`[Tool] ${toolName}`);
     if (hint) {
-      this.outputHandler.publishOutput(hint);
+      this.outputHandler.handleOutput(hint);
     }
   }
 
@@ -31,14 +31,14 @@ export class OutputHelpers {
    * Display tool completion
    */
   showToolCompletion() {
-    this.outputHandler.publishOutput('✅ Tool completed\n');
+    this.outputHandler.handleOutput('✅ Tool completed\n');
   }
 
   /**
    * Display final assistant response
    */
   showAssistantResponse(content: string) {
-    this.outputHandler.publishOutput(content);
+    this.outputHandler.handleOutput(content);
   }
 
   /**
@@ -46,7 +46,7 @@ export class OutputHelpers {
    */
   showError(error: any) {
     const errorMessage = error.message || "An unknown error occurred";
-    this.outputHandler.publishOutput(`\nError generating response: ${errorMessage}\n`);
+    this.outputHandler.handleOutput(`\nError generating response: ${errorMessage}\n`);
     logger.error("Error generating response", { error: errorMessage });
   }
 
@@ -54,23 +54,23 @@ export class OutputHelpers {
    * Display warning message
    */
   showWarning(message: string) {
-    this.outputHandler.publishOutput(`⚠️ ${message}`);
+    this.outputHandler.handleOutput(`⚠️ ${message}`);
   }
 
   /**
    * Display transcript paths
    */
   showTranscriptPaths(htmlPath: string, jsonlPath: string) {
-    this.outputHandler.publishOutput(`Transcript (HTML): ${htmlPath}`);
-    this.outputHandler.publishOutput(`Transcript (JSONL): ${jsonlPath}`);
-    this.outputHandler.publishOutput('');
+    this.outputHandler.handleOutput(`Transcript (HTML): ${htmlPath}`);
+    this.outputHandler.handleOutput(`Transcript (JSONL): ${jsonlPath}`);
+    this.outputHandler.handleOutput('');
   }
 
   /**
    * Display goodbye message
    */
   showGoodbye() {
-    this.outputHandler.publishOutput("Goodbye!");
+    this.outputHandler.handleOutput("Goodbye!");
   }
 
   /**

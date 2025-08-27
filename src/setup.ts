@@ -1,12 +1,15 @@
 import { initializeModelsByMode, getModelsByMode } from "./models-by-mode";
 import type { ProviderConfig } from "./types";
 import { initializeTools, toolRegistry } from "./tools/index.js";
-import type { SessionConfig } from "./types";
+import type { SessionConfig, MCPStatus, ToolConfig, ToolValidation } from "./types";
 import { logger } from "./logger";
 import { MCPClientManager } from "./mcp/client-manager.js";
 import { describeModelsConfig } from "./model-utils";
 
-export async function setup(config: SessionConfig, outputHandler: any) {
+export async function setup(config: SessionConfig) {
+  let mcpStatus: MCPStatus | undefined;
+  let toolConfig: ToolConfig;
+
   // Initialize built-in tools
   initializeTools();
 
@@ -42,49 +45,36 @@ export async function setup(config: SessionConfig, outputHandler: any) {
         logger.info(`Registered ${mcpTools.size} MCP tools from ${toolsByServer.size} servers`);
       }
 
-      // Report connection status
+      // Collect connection status
       const connected = mcpManager.getConnectedServers();
       const failed = mcpManager.getFailedServers();
-
-      if (config.sessionType !== 'stream') {
-        if (connected.length > 0) {
-          await outputHandler.handleOutput(`✅ Connected to MCP servers: ${connected.join(', ')}`);
-        }
-        if (failed.length > 0) {
-          await outputHandler.handleOutput(`⚠️ Failed to connect to MCP servers: ${failed.join(', ')}`);
-        }
-      }
+      
+      mcpStatus = {
+        connected,
+        failed
+      };
     } catch (error: any) {
       logger.error('Failed to initialize MCP', { error: error.message });
-      if (config.sessionType !== 'stream') {
-        await outputHandler.handleOutput(`⚠️  MCP initialization failed: ${error.message}`);
-      }
+      mcpStatus = {
+        connected: [],
+        failed: [],
+        initializationError: error.message
+      };
       // Continue without MCP - don't fail the entire setup
     }
   }
 
   // Validate allowed tools if specified
+  let toolValidation: ToolValidation | undefined;
   if (config.allowedTools && config.allowedTools.length > 0) {
     const validation = await toolRegistry.validateAllowedTools(config.allowedTools);
+    toolValidation = validation;
 
     if (validation.invalid.length > 0) {
       logger.warn('Invalid tools in allowed list', {
         invalid: validation.invalid,
         errors: validation.errors
       });
-
-      if (config.sessionType !== 'stream') {
-        await outputHandler.handleOutput(`⚠️  Invalid tools: ${validation.invalid.join(', ')}`);
-        for (const error of validation.errors) {
-          await outputHandler.handleOutput(`   - ${error}`);
-        }
-      }
-    }
-
-    if (validation.warnings.length > 0 && config.sessionType !== 'stream') {
-      for (const warning of validation.warnings) {
-        await outputHandler.handleOutput(`ℹ️  ${warning}`);
-      }
     }
   }
 
@@ -101,7 +91,7 @@ export async function setup(config: SessionConfig, outputHandler: any) {
     }
   }
 
-  // Log tool information (always log to file, only show to user in appropriate modes)
+  // Collect tool information
   const toolStats = toolRegistry.getStats();
   logger.info('Tool setup completed', {
     total: toolStats.total,
@@ -110,25 +100,13 @@ export async function setup(config: SessionConfig, outputHandler: any) {
     allowedTools: config.allowedTools
   });
 
-  if (config.sessionType !== 'stream') {
-    const toolMessage = `🛠️ Tools available: ${toolStats.total} - ${config.yolo ? 'all allowed' : `${toolStats.allowed} allowed`}`;
-    await outputHandler.handleOutput(toolMessage);
-
-    if (config.yolo) {
-      await outputHandler.handleOutput("🚀 YOLO mode enabled - all tools are allowed!");
-    } else if (toolStats.allowed > 0) {
-      await outputHandler.handleOutput(`✅ Tools enabled: ${config.allowedTools?.join(', ') || 'none'}`);
-      await outputHandler.handleOutput("✅ Function calling is enabled for the model.\n");
-    } else {
-      await outputHandler.handleOutput("⚠️ No tools are currently allowed\n");
-    }
-  }
-
-  // Print provider and model information
-  if (config.sessionType !== 'stream') {
-    const modelsDescription = describeModelsConfig(config.models);
-    await outputHandler.handleOutput(`🤖 Models: ${modelsDescription}\n`);
-  }
+  toolConfig = {
+    total: toolStats.total,
+    allowed: toolStats.allowed,
+    yoloMode: config.yolo,
+    allowedTools: config.allowedTools,
+    validation: toolValidation
+  };
   logger.info('Using configuration', { models: describeModelsConfig(config.models) });
 
   // Initialize the global models-by-mode provider
@@ -145,5 +123,11 @@ export async function setup(config: SessionConfig, outputHandler: any) {
     throw error; // Let the caller handle the error appropriately
   }
 
-  return model;
+  return {
+    model,
+    setupInfo: {
+      mcpStatus,
+      toolConfig
+    }
+  };
 }

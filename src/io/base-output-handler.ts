@@ -26,6 +26,10 @@ export abstract class BaseOutputHandler implements OutputHandler {
     // Default no-op
   }
 
+  handleAbortTurn(): void | Promise<void> {
+    // Default no-op
+  }
+
   close(): void {
     // Default no-op
   }

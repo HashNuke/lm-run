@@ -1,6 +1,6 @@
 import type { ModelMessage, LanguageModel } from "ai";
 import { SessionFactory } from "../session";
-import { logger } from "../logger";
+import { logger, logSessionMessage } from "../logger";
 import { setup } from "../setup";
 import { executeTurn } from "../turn";
 import type { SessionConfig } from "../types";
@@ -11,12 +11,16 @@ import { displayTranscriptPaths } from "./utils";
 import { createInitMessages } from './utils';
 
 async function runOnce(config: SessionConfig): Promise<void> {
-  const { outputHandler } = SessionFactory.createSession(config.sessionType);
-  try {
-    const model = await setup(config, outputHandler);
-    const transcriptPaths = await initializeTranscript(config);
+  const transcriptPaths = await initializeTranscript(config);
+  const sessionId = transcriptPaths.sessionId;
 
-    displayTranscriptPaths(outputHandler, transcriptPaths)
+  const { outputHandlers } = SessionFactory.createSession(config.sessionType, sessionId);
+  const primaryOutputHandler = outputHandlers[0];
+
+  try {
+    const model = await setup(config, primaryOutputHandler);
+
+    displayTranscriptPaths(primaryOutputHandler, transcriptPaths)
 
     const messages = createInitMessages(config);
 
@@ -24,28 +28,44 @@ async function runOnce(config: SessionConfig): Promise<void> {
       return;
     }
 
-    messages.push({
+    const userMessage = {
       role: "user",
       content: config.initialPrompt,
-    });
+    } as ModelMessage;
+    messages.push(userMessage);
+
+    // Log the user message
+    logSessionMessage(sessionId, 'user', userMessage);
 
     logger.info("Executing run command", {
       messages: messages,
       mode: 'work'
     });
 
-    outputHandler.publishOutput("");
+    primaryOutputHandler.publishOutput("");
 
-    const turnResult = await executeTurn(config, messages);
+    const abortController = new AbortController();
+    const turnResult = executeTurn(config, messages, abortController.signal);
 
-    if (turnResult.response.messages && turnResult.response.messages.length > 0) {
-      const lastMessage = turnResult.response.messages[turnResult.response.messages.length - 1];
+    // Let all output handlers process the turn result
+    await Promise.all(
+      outputHandlers.map(async (handler) => {
+        if (handler.handleStreamResult) {
+          await handler.handleStreamResult(turnResult);
+        }
+      })
+    );
+
+    const response = await turnResult.response;
+
+    if (response.messages && response.messages.length > 0) {
+      const lastMessage = response.messages[response.messages.length - 1];
       if (lastMessage?.role === "assistant") {
-        outputHandler.publishOutput(lastMessage.content);
+        primaryOutputHandler.publishOutput(lastMessage.content);
       }
     }
   } finally {
-    outputHandler.close();
+    outputHandlers.forEach(handler => handler.close());
   }
 }
 

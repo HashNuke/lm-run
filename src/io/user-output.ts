@@ -1,5 +1,5 @@
 import type { OutputHandler } from "../types";
-import type { ModelMessage, ToolCallPart, ToolResultPart } from "ai";
+import type { ModelMessage, ToolCallPart, ToolResultPart, StreamTextResult } from "ai";
 import { terminal as term } from 'terminal-kit';
 import { applyColor } from '../theme';
 import { formatToolInitial, formatToolResult } from './user-output/index.js';
@@ -12,7 +12,7 @@ export class UserOutputHandler implements OutputHandler {
   private currentStreamingLine: number | null = null;
   private spinnerInterval: NodeJS.Timeout | null = null;
   private currentFrame = 0;
-  
+
   // Tool call state management
   private activeToolCalls: ToolCallPart[] = [];
   private toolCallResults: Map<string, ToolResultPart> = new Map();
@@ -27,11 +27,11 @@ export class UserOutputHandler implements OutputHandler {
 
   private startSpinner(): void {
     const interval = 120;
-    
+
     const render = () => {
       // Move cursor back 3 positions to overwrite the spinner
       process.stdout.write('\b\b\b'); // Move back 3 characters
-      
+
       if (this.currentFrame === 0 || this.currentFrame === 6 || this.currentFrame === 7) {
         process.stdout.write("∙∙∙");
       } else if (this.currentFrame === 1 || this.currentFrame === 5) {
@@ -45,7 +45,7 @@ export class UserOutputHandler implements OutputHandler {
         process.stdout.write("∙∙");
         applyColor.spinnerColor3("●");
       }
-      
+
       this.currentFrame = (this.currentFrame + 1) % 8;
     };
 
@@ -65,9 +65,9 @@ export class UserOutputHandler implements OutputHandler {
 
   async streamOutput(textStream: AsyncIterable<string>): Promise<void> {
     if (!textStream) return;
-    
+
     let isFirstChunk = true;
-    
+
     try {
       for await (const chunk of textStream) {
         // Stop spinner on first chunk and clear the line
@@ -79,18 +79,18 @@ export class UserOutputHandler implements OutputHandler {
           process.stdout.write(' '); // Space after label
           isFirstChunk = false;
         }
-        
+
         // Just write the new chunk content
         process.stdout.write(chunk);
       }
-      
+
       // Add newline after streaming is complete
       console.log('');
       this.currentStreamingLine = null;
-      
+
       // Ensure spinner is always stopped after streaming
       this.stopSpinner();
-      
+
     } catch (error) {
       console.error('Error during streaming:', error);
       this.stopSpinner(); // Ensure spinner is stopped on error
@@ -147,7 +147,7 @@ export class UserOutputHandler implements OutputHandler {
   private displayAssistantMessage(message: any): void {
     // Stop spinner if it's still running (fallback case when no streaming)
     this.stopSpinner();
-    
+
     // Skip assistant header since it's shown at turn start
     // Display assistant text content
     if (typeof message.content === 'string') {
@@ -195,32 +195,31 @@ export class UserOutputHandler implements OutputHandler {
     }
   }
 
+
   // Show initial tool calls with spinners
-  private displayToolCalls(toolCalls: ToolCallPart[]): void {
+  public displayToolCalls(toolCalls: ToolCallPart[]): void {
     this.activeToolCalls = toolCalls;
     this.toolCallResults.clear();
-    
-    // Save cursor position before tool calls block
-    process.stdout.write('\x1b[s');
     this.toolCallsStarted = true;
-    
+
     // Render all tool calls with spinners
     this.renderToolCallsBlock();
   }
-  
+
   // Update when tool result comes in
   private updateToolCallResult(toolResult: ToolResultPart): void {
     this.toolCallResults.set(toolResult.toolCallId, toolResult);
-    
+
     // Re-render entire block
     if (this.toolCallsStarted) {
-      // Restore cursor to start of tool calls block
-      process.stdout.write('\x1b[u');
-      // Clear from cursor to end of screen
+      // Move cursor up to start of tool calls block
+      const linesToMoveUp = this.activeToolCalls.length + 1; // +1 for the newline after the block
+      process.stdout.write(`\x1b[${linesToMoveUp}A`);
+      // Clear everything from cursor down
       process.stdout.write('\x1b[0J');
       // Re-render with updated results
       this.renderToolCallsBlock();
-      
+
       // Check if all tools are complete
       if (this.toolCallResults.size === this.activeToolCalls.length) {
         this.toolCallsStarted = false;
@@ -228,18 +227,89 @@ export class UserOutputHandler implements OutputHandler {
       }
     }
   }
-  
+
   private renderToolCallsBlock(): void {
     // For each tool call, show spinner or result
-    for (const toolCall of this.activeToolCalls) {
+    for (let i = 0; i < this.activeToolCalls.length; i++) {
+      const toolCall = this.activeToolCalls[i];
       const result = this.toolCallResults.get(toolCall.toolCallId);
+
+      if (i > 0) {
+        // Move to next line for subsequent tools
+        console.log('');
+      }
+
       if (result) {
         // Show completed tool with multi-line result
-        console.log(formatToolResult(toolCall, result));
+        process.stdout.write(formatToolResult(toolCall, result));
       } else {
         // Show spinner with input preview
-        console.log(formatToolInitial(toolCall));
+        process.stdout.write(formatToolInitial(toolCall));
       }
+    }
+
+    // Add final newline after all tools
+    if (this.activeToolCalls.length > 0) {
+      console.log('');
+    }
+  }
+
+  /**
+   * Handle a complete turn result from streamText
+   */
+  async handleStreamResult(turnResult: StreamTextResult<ToolSet, never>): Promise<void> {
+    // Handle streaming FIRST if we support it
+    let streamingUsed = false;
+    let finalText = '';
+    if (this.streamOutput && turnResult.textStream) {
+      await this.streamOutput(turnResult.textStream);
+      streamingUsed = true;
+      // Get final text after streaming is complete
+      finalText = await turnResult.text;
+    } else {
+      // No streaming support, get final text directly
+      finalText = await turnResult.text;
+      if (finalText && finalText.trim()) {
+        await this.publishOutput({ role: 'assistant', content: finalText });
+      }
+    }
+
+    const [toolCalls, toolResults] = await Promise.all([
+      turnResult.toolCalls,
+      turnResult.toolResults,
+    ]);
+
+    // Display tool calls if any
+    if (toolCalls && toolCalls.length > 0 && 'displayToolCalls' in this) {
+      // Convert StreamTextResult toolCalls to ToolCallPart format
+      const toolCallParts = toolCalls.map(call => ({
+        type: 'tool-call' as const,
+        toolCallId: call.toolCallId,
+        toolName: call.toolName,
+        args: call.input
+      }));
+      this.displayToolCalls(toolCallParts);
+    }
+
+    // Display tool results if any
+    if (toolResults && toolResults.length > 0) {
+      // Convert StreamTextResult toolResults to ToolResultPart format
+      const toolResultParts = toolResults.map(result => ({
+        type: 'tool-result' as const,
+        toolCallId: result.toolCallId,
+        toolName: result.toolName,
+        output: {
+          type: 'text' as const,
+          value: JSON.stringify(result.output)
+        }
+      }));
+
+      // Create tool messages for publishOutput
+      const toolMessages = toolResultParts.map(result => ({
+        role: 'tool' as const,
+        content: [result]
+      }));
+      await this.publishOutput(toolMessages);
     }
   }
 

@@ -1,3 +1,5 @@
+import type { StreamTextResult, ToolSet } from "ai";
+
 export interface InputHandler {
   readInput(): Promise<string | null>;
   close(): void;
@@ -10,6 +12,7 @@ export type TranscriptPaths = {
 export interface OutputHandler {
   publishOutput(message: any): void | Promise<void>;
   streamOutput?(textStream: AsyncIterable<string>): Promise<void>;
+  handleStreamResult?(turnResult: StreamTextResult<ToolSet, never>): Promise<void>;
   close(): void;
 }
 

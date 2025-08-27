@@ -11,6 +11,9 @@ export const theme = {
   // Prompt symbol color (>>)
   promptSymbol: '#f472b6',     // pink-400
 
+  // Tool name color
+  toolName: '#fb923c',         // orange-400
+
   // Spinner animation colors
   spinnerColor1: '#fde047',    // yellow-300
   spinnerColor2: '#5eead4',    // teal-300
@@ -38,13 +41,19 @@ function hexToRgb(hex: string): { r: number, g: number, b: number } {
 export const applyColor = {
   assistantLabel: (text: string) => {
     const rgb = hexToRgb(theme.assistantLabel);
-    term.colorRgb(rgb.r, rgb.g, rgb.b)(text);
+    term.bold.colorRgb(rgb.r, rgb.g, rgb.b)(text);
     term.defaultColor();
   },
 
   promptSymbol: (text: string) => {
     const rgb = hexToRgb(theme.promptSymbol);
     term.colorRgb(rgb.r, rgb.g, rgb.b)(text);
+    term.defaultColor();
+  },
+
+  toolName: (text: string) => {
+    const rgb = hexToRgb(theme.toolName);
+    term.bold.colorRgb(rgb.r, rgb.g, rgb.b)(text);
     term.defaultColor();
   },
 

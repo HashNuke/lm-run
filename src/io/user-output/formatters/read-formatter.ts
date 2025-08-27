@@ -7,26 +7,10 @@ export const formatReadInitial: InitialFormatterFunction = (toolCall) => {
 
 export const formatReadResult: ResultFormatterFunction = (toolCall, result) => {
   const filePath = toolCall.args.file_path;
-  const output = extractToolOutput(result);
   
   if (hasError(result)) {
-    return `🔧 Read: ${filePath}\n    ❌ ${output}`;
+    return `🔧 Read: File read failed - ${filePath}`;
   }
   
-  if (!output.trim()) {
-    return `🔧 Read: ${filePath}\n    (empty file)`;
-  }
-  
-  const { text, totalLines } = truncateWithCount(output, 5);
-  const offset = toolCall.args.offset || 1;
-  const limit = toolCall.args.limit;
-  
-  let summary = '';
-  if (limit) {
-    summary = ` (showing lines ${offset}-${offset + limit - 1} of ${totalLines})`;
-  } else {
-    summary = ` (${totalLines} lines)`;
-  }
-  
-  return `🔧 Read: ${filePath}${summary}\n    ${text.replace(/\n/g, '\n    ')}`;
+  return `🔧 Read: File read ${filePath}`;
 };

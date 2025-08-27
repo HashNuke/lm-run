@@ -76,7 +76,7 @@ To use a provider that isn't built-in (like OpenAI, Anthropic, etc.):
    lm-run --provider openai --model gpt-4
    ```
 
-2. llm-run will show you installation instructions:
+2. lm-run will show you installation instructions:
    ```
    Provider 'openai' is not installed.
 
@@ -102,3 +102,22 @@ All providers from the [AI SDK](https://ai-sdk.dev) are supported through dynami
 - **Mistral**: `@ai-sdk/mistral` - Requires `MISTRAL_API_KEY`
 
 For the most up-to-date list and requirements, visit [models.dev](https://models.dev).
+
+### Anthropic
+
+To use Anthropic models with lm-run, configure your API key:
+
+1. Obtain an API key from the [Anthropic console](https://console.anthropic.com/settings/keys).
+2. Set the environment variable:
+   ```bash
+   export ANTHROPIC_API_KEY="your-anthropic-api-key"
+   ```
+
+#### Usage Example
+```bash
+# Run with default Anthropic model
+bun run chat:anthropic
+
+# Specify a specific model
+lm-run --provider anthropic --model claude-3-opus-20240229
+```

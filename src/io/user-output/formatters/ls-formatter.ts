@@ -17,7 +17,7 @@ export const formatLSResult: ResultFormatterFunction = (toolCall, result) => {
     return `🔧 LS: ${path}\n    (empty directory)`;
   }
   
-  const { text, totalLines } = truncateWithCount(output, 5);
+  const { text, totalLines } = truncateWithCount(output, 3);
   
   return `🔧 LS: ${path}\n    ${text.replace(/\n/g, '\n    ')}`;
 };

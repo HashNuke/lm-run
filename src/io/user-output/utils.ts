@@ -17,10 +17,9 @@ export function truncateWithCount(content: string, maxLines: number): {
   }
   
   const truncatedLines = lines.slice(0, maxLines);
-  const remainingCount = totalLines - maxLines;
   
   return {
-    text: truncatedLines.join('\n') + `\n    ... (${remainingCount} more lines)`,
+    text: truncatedLines.join('\n') + `\n...\n{total ${totalLines} results}`,
     truncated: true,
     totalLines
   };

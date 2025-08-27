@@ -1,6 +1,6 @@
 import type { ModelMessage } from "ai";
 import { SessionFactory } from "../session";
-import { logger } from "../logger";
+import { logger, logSessionMessage } from "../logger";
 import { setup } from "../setup";
 import { executeTurn } from "../turn";
 import { checkNextSpeaker } from '../next-speaker'
@@ -11,6 +11,7 @@ import {
   recordTranscriptInput,
   recordTranscriptOutput,
   recordTranscriptError,
+  getSessionId,
 } from "../transcript";
 import { handleSlashCommand } from "../slash-commands";
 import { displayChatIntro } from "../utils";
@@ -19,14 +20,17 @@ import { createOutputHelpers } from '../io/helpers';
 import { getAnsiColor, theme, applyColor } from '../theme';
 
 async function startChat(config: SessionConfig): Promise<void> {
-  const { inputHandler, outputHandler } = SessionFactory.createSession(
-    config.sessionType
+  const transcriptPaths = await initializeTranscript(config);
+  const sessionId = transcriptPaths.sessionId;
+
+  const { inputHandler, outputHandlers } = SessionFactory.createSession(
+    config.sessionType, sessionId
   );
-  const output = createOutputHelpers(outputHandler);
+  const primaryOutputHandler = outputHandlers[0]; // First handler is the primary UI handler
+  const output = createOutputHelpers(primaryOutputHandler);
 
   try {
-    const model = await setup(config, outputHandler);
-    const transcriptPaths = await initializeTranscript(config);
+    const model = await setup(config, primaryOutputHandler);
 
     output.showTranscriptPaths(transcriptPaths.htmlPath, transcriptPaths.jsonlPath);
 
@@ -35,7 +39,7 @@ async function startChat(config: SessionConfig): Promise<void> {
     logger.info("Starting interactive chat", {
       mode: 'work'
     });
-    displayChatIntro(config, outputHandler);
+    displayChatIntro(config, primaryOutputHandler);
 
     let turnCount = 0;
 
@@ -56,7 +60,7 @@ async function startChat(config: SessionConfig): Promise<void> {
       const commandResult = handleSlashCommand(input);
       if (commandResult.handled) {
         if (commandResult.response) {
-          outputHandler.publishOutput(commandResult.response);
+          primaryOutputHandler.publishOutput(commandResult.response);
         }
         if (commandResult.shouldExit) {
           logger.info("Session ended by exit command");
@@ -67,7 +71,11 @@ async function startChat(config: SessionConfig): Promise<void> {
 
       await recordTranscriptInput(config, input);
       // Add user message to conversation
-      messages.push({ role: "user", content: input });
+      const userMessage = { role: "user", content: input } as ModelMessage;
+      messages.push(userMessage);
+
+      // Log the user message
+      logSessionMessage(sessionId, 'user', userMessage);
 
       // Pause input during AI processing
       if ('pauseInput' in inputHandler) {
@@ -86,18 +94,18 @@ async function startChat(config: SessionConfig): Promise<void> {
 
         try {
           output.showProcessing(config.sessionType);
-          
+
           // Show turn start indicator for chat sessions
-          if (config.sessionType === 'chat' && 'showTurnStart' in outputHandler) {
-            (outputHandler as any).showTurnStart();
+          if (config.sessionType === 'chat' && 'showTurnStart' in primaryOutputHandler) {
+            (primaryOutputHandler as any).showTurnStart();
           }
 
           // Enable ESC key detection AFTER spinner is shown
           if ('enableEscapeDetection' in inputHandler) {
             (inputHandler as any).enableEscapeDetection(() => {
               // Stop the spinner and show static dots
-              if ('stopSpinner' in outputHandler) {
-                (outputHandler as any).stopSpinner();
+              if ('stopSpinner' in primaryOutputHandler) {
+                (primaryOutputHandler as any).stopSpinner();
                 // Clear the current line and show the static dots with themed interruption message
                 process.stdout.write('\r\x1b[K'); // Clear current line
                 process.stdout.write('🤖 '); // Robot emoji
@@ -115,27 +123,19 @@ async function startChat(config: SessionConfig): Promise<void> {
 
           const turnResult = executeTurn(config, messages, abortController.signal);
 
-          // Handle streaming FIRST if outputHandler supports it
-          let streamingUsed = false;
-          let finalText = '';
-          if (outputHandler.streamOutput && turnResult.textStream) {
-            await outputHandler.streamOutput(turnResult.textStream);
-            streamingUsed = true;
-            // Get final text after streaming is complete
-            finalText = await turnResult.text;
-          } else {
-            // No streaming support, get final text directly
-            finalText = await turnResult.text;
-            if (finalText && finalText.trim()) {
-              await outputHandler.publishOutput({ role: 'assistant', content: finalText });
-            }
-          }
+          // Let all output handlers process the turn result
+          await Promise.all(
+            outputHandlers.map(async (handler) => {
+              if (handler.handleStreamResult) {
+                await handler.handleStreamResult(turnResult);
+              }
+            })
+          );
 
-          const [toolCalls, toolResults, response, finishReason] = await Promise.all([
-            turnResult.toolCalls,
-            turnResult.toolResults,
+          const [response, finishReason, finalText] = await Promise.all([
             turnResult.response,
-            turnResult.finishReason
+            turnResult.finishReason,
+            turnResult.text,
           ]);
 
           // Check if response and messages exist
@@ -151,16 +151,6 @@ async function startChat(config: SessionConfig): Promise<void> {
           }
 
           messages.push(...response.messages)
-
-          // Display tool results and any non-assistant messages
-          // Skip assistant messages if streaming was used to avoid duplicates
-          const messagesToDisplay = streamingUsed 
-            ? response.messages.filter(msg => msg.role !== 'assistant')
-            : response.messages.filter(msg => msg.role === 'tool');
-            
-          if (messagesToDisplay.length > 0) {
-            await outputHandler.publishOutput(messagesToDisplay);
-          }
 
           // return {
           //   shouldContinue: nextSpeaker?.next_speaker === 'model',
@@ -222,6 +212,7 @@ async function startChat(config: SessionConfig): Promise<void> {
   } finally {
     output.close();
     inputHandler.close();
+    outputHandlers.forEach(handler => handler.close());
   }
 }
 

@@ -1,6 +1,6 @@
 import type { ModelMessage } from "ai";
 import { SessionFactory } from "../session";
-import { logger } from "../logger";
+import { logger, logSessionMessage } from "../logger";
 import { setup } from "../setup";
 import { executeTurn } from "../turn";
 import { checkNextSpeaker } from '../next-speaker'
@@ -19,14 +19,17 @@ import { createOutputHelpers } from '../io/helpers';
 
 
 async function startStream(config: SessionConfig): Promise<void> {
-  const { inputHandler, outputHandler } = SessionFactory.createSession(
-    config.sessionType
+  const transcriptPaths = await initializeTranscript(config);
+  const sessionId = transcriptPaths.sessionId;
+
+  const { inputHandler, outputHandlers } = SessionFactory.createSession(
+    config.sessionType, sessionId
   );
-  const output = createOutputHelpers(outputHandler);
+  const primaryOutputHandler = outputHandlers[0];
+  const output = createOutputHelpers(primaryOutputHandler);
 
   try {
-    const model = await setup(config, outputHandler);
-    const transcriptPaths = await initializeTranscript(config);
+    const model = await setup(config, primaryOutputHandler);
 
     output.showTranscriptPaths(transcriptPaths.htmlPath, transcriptPaths.jsonlPath);
 
@@ -35,7 +38,7 @@ async function startStream(config: SessionConfig): Promise<void> {
     logger.info("Starting interactive stream", {
       mode: 'work'
     });
-    displayChatIntro(config, outputHandler);
+    displayChatIntro(config, primaryOutputHandler);
 
     while (true) {
       const input = await inputHandler.readInput();
@@ -49,7 +52,7 @@ async function startStream(config: SessionConfig): Promise<void> {
       const commandResult = handleSlashCommand(input);
       if (commandResult.handled) {
         if (commandResult.response) {
-          outputHandler.publishOutput(commandResult.response);
+          primaryOutputHandler.publishOutput(commandResult.response);
         }
         if (commandResult.shouldExit) {
           break;
@@ -59,7 +62,11 @@ async function startStream(config: SessionConfig): Promise<void> {
 
       await recordTranscriptInput(config, input);
       // Add user message to conversation
-      messages.push({ role: "user", content: input });
+      const userMessage = { role: "user", content: input } as ModelMessage;
+      messages.push(userMessage);
+
+      // Log the user message
+      logSessionMessage(sessionId, 'user', userMessage);
 
       let maxTurns = 20;
       let turnCount = 0;
@@ -71,18 +78,34 @@ async function startStream(config: SessionConfig): Promise<void> {
         try {
           output.showProcessing(config.sessionType);
 
-          const turnResult = await executeTurn(config, messages);
+          const turnResult = executeTurn(config, messages);
+
+          // Let all output handlers process the turn result
+          await Promise.all(
+            outputHandlers.map(async (handler) => {
+              if (handler.handleStreamResult) {
+                await handler.handleStreamResult(turnResult);
+              }
+            })
+          );
+
+          const response = await turnResult.response;
 
           // If no progress made, end conversation
-          if (turnResult.response.messages.length === 0) {
+          if (response.messages.length === 0) {
             logger.warn("No progress made, ending conversation");
             break;
           }
 
-          messages.push(...turnResult.response.messages)
+          messages.push(...response.messages)
 
           // If finished cleanly, we're done
-          if (turnResult.text && turnResult.finishReason !== 'tool-calls') {
+          const [finalText, finishReason] = await Promise.all([
+            turnResult.text,
+            turnResult.finishReason,
+          ]);
+
+          if (finalText && finishReason !== 'tool-calls') {
             logger.info(`Conversation completed in ${turnCount} turns; Did not end with toolcall`);
             break;
           }
@@ -119,6 +142,7 @@ async function startStream(config: SessionConfig): Promise<void> {
   } finally {
     output.close();
     inputHandler.close();
+    outputHandlers.forEach(handler => handler.close());
   }
 }
 

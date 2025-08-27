@@ -68,9 +68,17 @@ async function getOrCreateSessionState(config: SessionConfig): Promise<Transcrip
 }
 
 /**
+ * Get sessionId for current session (used by logging)
+ */
+export async function getSessionId(config: SessionConfig): Promise<string> {
+  const session = await getOrCreateSessionState(config);
+  return session.sessionId;
+}
+
+/**
  * Initialize a new transcript session
  */
-export async function initializeTranscript(config: SessionConfig): Promise<{ jsonlPath: string; htmlPath: string }> {
+export async function initializeTranscript(config: SessionConfig): Promise<{ jsonlPath: string; htmlPath: string; sessionId: string }> {
   const session = await getOrCreateSessionState(config);
 
   // Generate initial HTML transcript for chat sessions
@@ -78,7 +86,8 @@ export async function initializeTranscript(config: SessionConfig): Promise<{ jso
 
   return {
     jsonlPath: session.transcriptPath,
-    htmlPath: session.htmlPath
+    htmlPath: session.htmlPath,
+    sessionId: session.sessionId
   };
 }
 

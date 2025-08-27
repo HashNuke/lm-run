@@ -6,10 +6,11 @@ import { NullInputHandler } from "./io/null-input";
 import { UserOutputHandler } from "./io/user-output";
 import { StreamOutputHandler } from "./io/stream-output";
 import { StdOutHandler } from "./io/stdout";
+import { LogHandler } from "./io/log-handler";
 
 export interface SessionHandlers {
   inputHandler: InputHandler;
-  outputHandler: OutputHandler;
+  outputHandlers: OutputHandler[];
 }
 
 export class SessionFactory {
@@ -17,28 +18,30 @@ export class SessionFactory {
    * Create appropriate handlers based on session type
    *
    * Session types:
-   * - 'chat': Interactive mode with UserInputHandler + UserOutputHandler
-   * - 'run': Non-interactive with NullInputHandler + StdOutHandler
-   * - 'stream': Streaming JSON with StreamInputHandler + StreamOutputHandler
+   * - 'chat': Interactive mode with UserInputHandler + UserOutputHandler + LogHandler
+   * - 'run': Non-interactive with NullInputHandler + StdOutHandler + LogHandler
+   * - 'stream': Streaming JSON with StreamInputHandler + StreamOutputHandler + LogHandler
    */
-  static createSession(sessionType: SessionType): SessionHandlers {
+  static createSession(sessionType: SessionType, sessionId: string): SessionHandlers {
+    const logHandler = new LogHandler(sessionId);
+    
     switch (sessionType) {
       case 'chat':
         return {
           inputHandler: new UserInputHandler(),
-          outputHandler: new UserOutputHandler()
+          outputHandlers: [new UserOutputHandler(), logHandler]
         };
 
       case 'run':
         return {
           inputHandler: new NullInputHandler(),
-          outputHandler: new StdOutHandler(),
+          outputHandlers: [new StdOutHandler(), logHandler],
         };
 
       case 'stream':
         return {
           inputHandler: new StreamInputHandler(),
-          outputHandler: new StreamOutputHandler(),
+          outputHandlers: [new StreamOutputHandler(), logHandler],
         };
 
       default:

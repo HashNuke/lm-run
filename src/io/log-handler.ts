@@ -4,7 +4,7 @@ import { BaseOutputHandler } from "./base-output-handler";
 
 /**
  * LogHandler - Handles logging of AI interactions
- * Processes stream results and logs tool calls, results, and final messages
+ * Processes stream results and logs tool use, tool results, and final messages
  */
 export class LogHandler extends BaseOutputHandler {
   constructor(private sessionId: string) {
@@ -19,14 +19,7 @@ export class LogHandler extends BaseOutputHandler {
     for await (const part of turnResult.fullStream) {
       switch (part.type) {
         case 'tool-call':
-          logSessionMessage(this.sessionId, 'assistant', {
-            content: [{
-              type: 'tool_use',
-              id: part.toolCallId,
-              name: part.toolName,
-              input: part.input
-            }]
-          });
+          // Skip logging tool-call events as they're duplicates of tool-use events
           break;
 
         case 'tool-result':

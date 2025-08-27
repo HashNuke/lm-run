@@ -14,10 +14,9 @@ import {
   getSessionId,
 } from "../transcript";
 import { handleSlashCommand } from "../slash-commands";
-import { displayChatIntro } from "../utils";
 import { createInitMessages } from './utils';
-import { createOutputHelpers } from '../io/helpers';
 import { getAnsiColor, theme, applyColor } from '../theme';
+import { describeModelsConfig } from '../model-utils';
 
 async function startChat(config: SessionConfig): Promise<void> {
   const transcriptPaths = await initializeTranscript(config);
@@ -26,20 +25,27 @@ async function startChat(config: SessionConfig): Promise<void> {
   const { inputHandler, outputHandlers } = SessionFactory.createSession(
     config.sessionType, sessionId
   );
-  const primaryOutputHandler = outputHandlers[0]; // First handler is the primary UI handler
-  const output = createOutputHelpers(primaryOutputHandler);
 
   try {
-    const model = await setup(config, primaryOutputHandler);
+    const model = await setup(config, outputHandlers[0]); // Use first handler for setup
 
-    output.showTranscriptPaths(transcriptPaths.htmlPath, transcriptPaths.jsonlPath);
+    const context = {
+      sessionId,
+      sessionType: config.sessionType,
+      transcriptPaths,
+      models: describeModelsConfig(config.models),
+    };
+
+    // Initialize all handlers
+    await Promise.all(
+      outputHandlers.map(handler => handler.intro(context))
+    );
 
     const messages = createInitMessages(config);
 
     logger.info("Starting interactive chat", {
       mode: 'work'
     });
-    displayChatIntro(config, primaryOutputHandler);
 
     let turnCount = 0;
 
@@ -52,7 +58,12 @@ async function startChat(config: SessionConfig): Promise<void> {
       }
 
       if (input === null) {
-        output.showGoodbye();
+        // Call showGoodbye on UI handlers only (not LogHandler)
+        for (const handler of outputHandlers) {
+          if ('showGoodbye' in handler && typeof handler.showGoodbye === 'function') {
+            handler.showGoodbye();
+          }
+        }
         logger.info("Session ended by user");
         break;
       }
@@ -60,7 +71,9 @@ async function startChat(config: SessionConfig): Promise<void> {
       const commandResult = handleSlashCommand(input);
       if (commandResult.handled) {
         if (commandResult.response) {
-          primaryOutputHandler.publishOutput(commandResult.response);
+          await Promise.all(
+            outputHandlers.map(handler => handler.handleOutput(commandResult.response))
+          );
         }
         if (commandResult.shouldExit) {
           logger.info("Session ended by exit command");
@@ -93,27 +106,27 @@ async function startChat(config: SessionConfig): Promise<void> {
         let escapeDetectionEnabled = false;
 
         try {
-          output.showProcessing(config.sessionType);
+          // Start turn on all handlers
+          await Promise.all(
+            outputHandlers.map(handler => handler.handleTurnStart())
+          );
 
-          // Show turn start indicator for chat sessions
-          if (config.sessionType === 'chat' && 'showTurnStart' in primaryOutputHandler) {
-            (primaryOutputHandler as any).showTurnStart();
-          }
-
-          // Enable ESC key detection AFTER spinner is shown
+          // Enable ESC key detection AFTER turn start
           if ('enableEscapeDetection' in inputHandler) {
             (inputHandler as any).enableEscapeDetection(() => {
-              // Stop the spinner and show static dots
-              if ('stopSpinner' in primaryOutputHandler) {
-                (primaryOutputHandler as any).stopSpinner();
-                // Clear the current line and show the static dots with themed interruption message
-                process.stdout.write('\r\x1b[K'); // Clear current line
-                process.stdout.write('🤖 '); // Robot emoji
-                applyColor.assistantLabel('Assistant:'); // Colored label
-                process.stdout.write(' ∙∙∙\n'); // Static dots
-                const interruptedColor = getAnsiColor(theme.userInterrupted);
-                const resetColor = '\x1b[0m';
-                process.stdout.write(`${interruptedColor}User interrupted${resetColor}\n`);
+              // Handle interruption on UI handlers
+              for (const handler of outputHandlers) {
+                if ('stopSpinner' in handler && typeof handler.stopSpinner === 'function') {
+                  handler.stopSpinner();
+                  // Clear the current line and show the static dots with themed interruption message
+                  process.stdout.write('\r\x1b[K'); // Clear current line
+                  process.stdout.write('🤖 '); // Robot emoji
+                  applyColor.assistantLabel('Assistant:'); // Colored label
+                  process.stdout.write(' ∙∙∙\n'); // Static dots
+                  const interruptedColor = getAnsiColor(theme.userInterrupted);
+                  const resetColor = '\x1b[0m';
+                  process.stdout.write(`${interruptedColor}User interrupted${resetColor}\n`);
+                }
               }
               abortController.abort('User pressed ESC');
             });
@@ -185,7 +198,9 @@ async function startChat(config: SessionConfig): Promise<void> {
             // Don't show error, just break from inner loop
             break;
           } else {
-            output.showError(error);
+            await Promise.all(
+              outputHandlers.map(handler => handler.handleError(error))
+            );
             logger.error("Error generating response", { error: error.message, turn: turnCount });
             await recordTranscriptError(config, error);
             messages.pop(); // Remove user message on error
@@ -199,8 +214,12 @@ async function startChat(config: SessionConfig): Promise<void> {
         }
       }
 
-      output.showTurnInfo(turnCount, maxTurns);
+      // Show turn info if we hit max turns
       if (turnCount >= maxTurns) {
+        const warningMsg = `⚠️ Reached maximum turns (${maxTurns}), ending conversation`;
+        await Promise.all(
+          outputHandlers.map(handler => handler.handleOutput(warningMsg))
+        );
         logger.warn(`Reached maximum turns (${maxTurns}), ending conversation`);
       }
 
@@ -210,7 +229,6 @@ async function startChat(config: SessionConfig): Promise<void> {
       }
     }
   } finally {
-    output.close();
     inputHandler.close();
     outputHandlers.forEach(handler => handler.close());
   }

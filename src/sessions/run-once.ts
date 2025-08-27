@@ -7,7 +7,6 @@ import type { SessionConfig } from "../types";
 import {
   initializeTranscript,
 } from "../transcript";
-import { displayTranscriptPaths } from "./utils";
 import { createInitMessages } from './utils';
 
 async function runOnce(config: SessionConfig): Promise<void> {
@@ -15,12 +14,20 @@ async function runOnce(config: SessionConfig): Promise<void> {
   const sessionId = transcriptPaths.sessionId;
 
   const { outputHandlers } = SessionFactory.createSession(config.sessionType, sessionId);
-  const primaryOutputHandler = outputHandlers[0];
 
   try {
-    const model = await setup(config, primaryOutputHandler);
+    const model = await setup(config, outputHandlers[0]); // Use first handler for setup
 
-    displayTranscriptPaths(primaryOutputHandler, transcriptPaths)
+    const context = {
+      sessionId,
+      sessionType: config.sessionType,
+      transcriptPaths,
+    };
+
+    // Initialize all handlers
+    await Promise.all(
+      outputHandlers.map(handler => handler.intro(context))
+    );
 
     const messages = createInitMessages(config);
 
@@ -42,28 +49,15 @@ async function runOnce(config: SessionConfig): Promise<void> {
       mode: 'work'
     });
 
-    primaryOutputHandler.publishOutput("");
-
     const abortController = new AbortController();
     const turnResult = executeTurn(config, messages, abortController.signal);
 
     // Let all output handlers process the turn result
     await Promise.all(
       outputHandlers.map(async (handler) => {
-        if (handler.handleStreamResult) {
-          await handler.handleStreamResult(turnResult);
-        }
+        await handler.handleStreamResult(turnResult);
       })
     );
-
-    const response = await turnResult.response;
-
-    if (response.messages && response.messages.length > 0) {
-      const lastMessage = response.messages[response.messages.length - 1];
-      if (lastMessage?.role === "assistant") {
-        primaryOutputHandler.publishOutput(lastMessage.content);
-      }
-    }
   } finally {
     outputHandlers.forEach(handler => handler.close());
   }

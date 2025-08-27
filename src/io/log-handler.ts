@@ -1,21 +1,14 @@
-import type { OutputHandler } from "../types";
-import type { StreamTextResult, ToolSet,  } from "ai";
+import type { StreamTextResult, ToolSet } from "ai";
 import { logger, logSessionMessage } from "../logger";
+import { BaseOutputHandler } from "./base-output-handler";
 
 /**
  * LogHandler - Handles logging of AI interactions
  * Processes stream results and logs tool calls, results, and final messages
  */
-export class LogHandler implements OutputHandler {
-  constructor(private sessionId: string) {}
-
-  // Required by OutputHandler interface
-  publishOutput(_message: any): void {
-    // No-op for logging handler - we handle logging through stream processing
-  }
-
-  close(): void {
-    // No cleanup needed for logging
+export class LogHandler extends BaseOutputHandler {
+  constructor(private sessionId: string) {
+    super();
   }
 
   /**

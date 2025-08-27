@@ -1,14 +1,15 @@
-import type { OutputHandler } from "../types";
+import type { SessionContext } from "../types";
 import type { ModelMessage, ToolCallPart, ToolResultPart, StreamTextResult } from "ai";
 import { terminal as term } from 'terminal-kit';
 import { applyColor } from '../theme';
 import { formatToolInitial, formatToolResult } from './user-output/index.js';
+import { BaseOutputHandler } from './base-output-handler';
 
 /**
  * UserOutputHandler - Formatted output for interactive user
  * Used for 'chat' session type
  */
-export class UserOutputHandler implements OutputHandler {
+export class UserOutputHandler extends BaseOutputHandler {
   private currentStreamingLine: number | null = null;
   private spinnerInterval: NodeJS.Timeout | null = null;
   private currentFrame = 0;
@@ -18,11 +19,44 @@ export class UserOutputHandler implements OutputHandler {
   private toolCallResults: Map<string, ToolResultPart> = new Map();
   private toolCallsStarted: boolean = false;
 
-  showTurnStart(): void {
+  intro(context: SessionContext): void {
+    if (context.models) {
+      this.handleOutput(`👋 Interactive chat mode with ${context.models}.`);
+    }
+    this.handleOutput("🚪 Type 'exit', '/exit', or Ctrl+C to quit.");
+    this.handleOutput("🛟 Utility commands: /help\n");
+    
+    // Show transcript paths if available
+    if (context.transcriptPaths) {
+      this.handleOutput(`Transcript (HTML): ${context.transcriptPaths.htmlPath}`);
+      this.handleOutput(`Transcript (JSONL): ${context.transcriptPaths.jsonlPath}`);
+      this.handleOutput('');
+    }
+  }
+
+  handleError(error: any): void {
+    const errorMessage = error.message || "An unknown error occurred";
+    this.handleOutput(`\nError generating response: ${errorMessage}\n`);
+  }
+
+  handleTurnStart(): void {
     process.stdout.write('\n🤖 ');
     applyColor.assistantLabel('Assistant:');
     process.stdout.write(' ');
     this.startSpinner();
+  }
+
+  showGoodbye(): void {
+    this.handleOutput("Goodbye!");
+  }
+
+  stopSpinner(): void {
+    if (this.spinnerInterval) {
+      clearInterval(this.spinnerInterval);
+      this.spinnerInterval = null;
+    }
+    // Reset terminal color to prevent color bleed into subsequent output
+    term.defaultColor();
   }
 
   private startSpinner(): void {
@@ -54,16 +88,8 @@ export class UserOutputHandler implements OutputHandler {
     this.spinnerInterval = setInterval(render, interval);
   }
 
-  public stopSpinner(): void {
-    if (this.spinnerInterval) {
-      clearInterval(this.spinnerInterval);
-      this.spinnerInterval = null;
-    }
-    // Reset terminal color to prevent color bleed into subsequent output
-    term.defaultColor();
-  }
 
-  async streamOutput(textStream: AsyncIterable<string>): Promise<void> {
+  private async streamOutput(textStream: AsyncIterable<string>): Promise<void> {
     if (!textStream) return;
 
     let isFirstChunk = true;
@@ -97,7 +123,7 @@ export class UserOutputHandler implements OutputHandler {
     }
   }
 
-  publishOutput(message: any | ModelMessage[]): void {
+  handleOutput(message: any | ModelMessage[]): void {
     // Handle array of ModelMessages
     if (Array.isArray(message)) {
       this.displayMessageArray(message);
@@ -270,7 +296,7 @@ export class UserOutputHandler implements OutputHandler {
       // No streaming support, get final text directly
       finalText = await turnResult.text;
       if (finalText && finalText.trim()) {
-        await this.publishOutput({ role: 'assistant', content: finalText });
+        await this.handleOutput({ role: 'assistant', content: finalText });
       }
     }
 
@@ -309,7 +335,7 @@ export class UserOutputHandler implements OutputHandler {
         role: 'tool' as const,
         content: [result]
       }));
-      await this.publishOutput(toolMessages);
+      await this.handleOutput(toolMessages);
     }
   }
 

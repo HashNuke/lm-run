@@ -9,10 +9,20 @@ export type TranscriptPaths = {
   jsonlPath: string; htmlPath: string
 }
 
+export interface SessionContext {
+  sessionId: string;
+  sessionType: SessionType;
+  transcriptPaths?: TranscriptPaths;
+  models?: string;
+  [key: string]: any;
+}
+
 export interface OutputHandler {
-  publishOutput(message: any): void | Promise<void>;
-  streamOutput?(textStream: AsyncIterable<string>): Promise<void>;
-  handleStreamResult?(turnResult: StreamTextResult<ToolSet, never>): Promise<void>;
+  intro(context: SessionContext): void | Promise<void>;
+  handleOutput(message: any): void | Promise<void>;
+  handleTurnStart(): void | Promise<void>;
+  handleStreamResult(turnResult: StreamTextResult<ToolSet, never>): Promise<void>;
+  handleError(error: any): void | Promise<void>;
   close(): void;
 }
 

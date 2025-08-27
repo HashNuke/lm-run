@@ -13,9 +13,7 @@ import {
   recordTranscriptError,
 } from "../transcript";
 import { handleSlashCommand } from "../slash-commands";
-import { displayChatIntro } from "../utils";
 import { createInitMessages } from './utils';
-import { createOutputHelpers } from '../io/helpers';
 
 
 async function startStream(config: SessionConfig): Promise<void> {
@@ -25,26 +23,37 @@ async function startStream(config: SessionConfig): Promise<void> {
   const { inputHandler, outputHandlers } = SessionFactory.createSession(
     config.sessionType, sessionId
   );
-  const primaryOutputHandler = outputHandlers[0];
-  const output = createOutputHelpers(primaryOutputHandler);
 
   try {
-    const model = await setup(config, primaryOutputHandler);
+    const model = await setup(config, outputHandlers[0]); // Use first handler for setup
 
-    output.showTranscriptPaths(transcriptPaths.htmlPath, transcriptPaths.jsonlPath);
+    const context = {
+      sessionId,
+      sessionType: config.sessionType,
+      transcriptPaths,
+    };
+
+    // Initialize all handlers
+    await Promise.all(
+      outputHandlers.map(handler => handler.intro(context))
+    );
 
     const messages = createInitMessages(config);
 
     logger.info("Starting interactive stream", {
       mode: 'work'
     });
-    displayChatIntro(config, primaryOutputHandler);
 
     while (true) {
       const input = await inputHandler.readInput();
 
       if (input === null) {
-        output.showGoodbye();
+        // Call showGoodbye on UI handlers only (not LogHandler)
+        for (const handler of outputHandlers) {
+          if ('showGoodbye' in handler && typeof handler.showGoodbye === 'function') {
+            handler.showGoodbye();
+          }
+        }
         logger.info("Session ended by user");
         break;
       }
@@ -52,7 +61,9 @@ async function startStream(config: SessionConfig): Promise<void> {
       const commandResult = handleSlashCommand(input);
       if (commandResult.handled) {
         if (commandResult.response) {
-          primaryOutputHandler.publishOutput(commandResult.response);
+          await Promise.all(
+            outputHandlers.map(handler => handler.handleOutput(commandResult.response))
+          );
         }
         if (commandResult.shouldExit) {
           break;
@@ -76,16 +87,17 @@ async function startStream(config: SessionConfig): Promise<void> {
         logger.info(`Turn ${turnCount}`, { messageCount: messages.length });
 
         try {
-          output.showProcessing(config.sessionType);
+          // Start turn on all handlers
+          await Promise.all(
+            outputHandlers.map(handler => handler.handleTurnStart())
+          );
 
           const turnResult = executeTurn(config, messages);
 
           // Let all output handlers process the turn result
           await Promise.all(
             outputHandlers.map(async (handler) => {
-              if (handler.handleStreamResult) {
-                await handler.handleStreamResult(turnResult);
-              }
+              await handler.handleStreamResult(turnResult);
             })
           );
 
@@ -126,7 +138,9 @@ async function startStream(config: SessionConfig): Promise<void> {
           }
 
         } catch (error: any) {
-          output.showError(error);
+          await Promise.all(
+            outputHandlers.map(handler => handler.handleError(error))
+          );
           logger.error("Error generating response", { error: error.message, turn: turnCount });
           await recordTranscriptError(config, error);
           messages.pop(); // Remove user message on error
@@ -134,13 +148,16 @@ async function startStream(config: SessionConfig): Promise<void> {
         }
       }
 
-      output.showTurnInfo(turnCount, maxTurns);
+      // Show turn info if we hit max turns
       if (turnCount >= maxTurns) {
+        const warningMsg = `⚠️ Reached maximum turns (${maxTurns}), ending conversation`;
+        await Promise.all(
+          outputHandlers.map(handler => handler.handleOutput(warningMsg))
+        );
         logger.warn(`Reached maximum turns (${maxTurns}), ending conversation`);
       }
     }
   } finally {
-    output.close();
     inputHandler.close();
     outputHandlers.forEach(handler => handler.close());
   }

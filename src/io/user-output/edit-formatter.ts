@@ -1,4 +1,4 @@
-import { generateDiff, hasError, extractToolOutput } from '../utils.js';
+import { generateDiff, hasError, extractToolOutput } from './utils.js';
 import type { InitialFormatterFunction, ResultFormatterFunction } from '../types.js';
 import { readFileSync } from 'fs';
 

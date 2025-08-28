@@ -1,11 +1,15 @@
 import type { StreamTextResult, ToolSet } from "ai";
-import { BaseOutputHandler } from "./base-output-handler";
+import type { IoHandler, SessionContext } from "../types";
 
 /**
  * StdOutHandler - Simple stdout output
  * Used for 'run' session type
  */
-export class StdOutHandler extends BaseOutputHandler {
+export class StdOutHandler implements IoHandler {
+  intro(context: SessionContext): void {
+    // Run mode typically doesn't show intro
+  }
+  
   handleOutput(message: any): void {
     // For run mode, just output the text cleanly
     if (typeof message === 'string') {
@@ -31,5 +35,9 @@ export class StdOutHandler extends BaseOutputHandler {
   handleError(error: any): void {
     const errorMessage = error.message || "An unknown error occurred";
     console.error(`Error: ${errorMessage}`);
+  }
+  
+  close(): void {
+    // Nothing to clean up for stdout
   }
 }

@@ -5,12 +5,13 @@ import { promisify } from "util";
 import { createWriteStream, readFileSync, unlinkSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
+import type { SessionContext } from '../types';
 
 const execAsync = promisify(exec);
 
 let backgroundProcesses: Map<string, any> = new Map();
 
-export const Bash = tool({
+export const Bash = (context: SessionContext) => tool({
   description:
     "Executes a bash command with optional timeout and background execution",
   inputSchema: z.object({
@@ -136,7 +137,7 @@ export const Bash = tool({
   },
 });
 
-export const BashOutput = tool({
+export const BashOutput = (context: SessionContext) => tool({
   description:
     "Retrieves output from a running or completed background bash shell",
   inputSchema: z.object({
@@ -212,7 +213,7 @@ export const BashOutput = tool({
   },
 });
 
-export const KillBash = tool({
+export const KillBash = (context: SessionContext) => tool({
   description: "Kills a running background bash shell by its ID",
   inputSchema: z.object({
     shell_id: z.string().describe("The ID of the background shell to kill"),

@@ -4,10 +4,9 @@ import { logger, logSessionMessage } from "../logger";
 import { setup } from "../setup";
 import { executeTurn } from "../turn";
 import { checkNextSpeaker } from '../next-speaker'
-import type { SessionConfig } from "../types";
+import type { SessionConfig, SessionContext } from "../types";
 import { toolRegistry } from "../tools/index.js";
 import {
-  initializeTranscript,
   recordTranscriptInput,
   recordTranscriptOutput,
   recordTranscriptError,
@@ -18,32 +17,21 @@ import { describeModelsConfig } from '../model-utils';
 
 
 async function startStream(config: SessionConfig): Promise<void> {
-  const transcriptPaths = await initializeTranscript(config);
-  const sessionId = transcriptPaths.sessionId;
+  // Set up model and tools - this returns the full SessionContext
+  const context = await setup(config);
 
   const { inputHandler, outputHandlers } = SessionFactory.createSession(
-    config.sessionType, sessionId
+    context.sessionType, context.id
   );
 
   try {
-    const setupResult = await setup(config);
-    const model = setupResult.model;
-
-    const context = {
-      sessionId,
-      sessionType: config.sessionType,
-      transcriptPaths,
-      models: describeModelsConfig(config.models),
-      mcpStatus: setupResult.setupInfo.mcpStatus,
-      toolConfig: setupResult.setupInfo.toolConfig,
-    };
 
     // Initialize all handlers
     await Promise.all(
       outputHandlers.map(handler => handler.intro(context))
     );
 
-    const messages = createInitMessages(config);
+    const messages = createInitMessages(context.config);
 
     logger.info("Starting interactive stream", {
       mode: 'work'
@@ -76,7 +64,7 @@ async function startStream(config: SessionConfig): Promise<void> {
         continue;
       }
 
-      await recordTranscriptInput(config, input);
+      await recordTranscriptInput(context, input);
       // Add user message to conversation
       const userMessage = { role: "user", content: input } as ModelMessage;
       messages.push(userMessage);
@@ -97,7 +85,7 @@ async function startStream(config: SessionConfig): Promise<void> {
             outputHandlers.map(handler => handler.handleTurnStart())
           );
 
-          const turnResult = executeTurn(config, messages);
+          const turnResult = executeTurn(context, messages);
 
           // Let all output handlers process the turn result
           await Promise.all(
@@ -127,7 +115,7 @@ async function startStream(config: SessionConfig): Promise<void> {
             break;
           }
 
-          const nextSpeakerResult = await checkNextSpeaker(config, messages);
+          const nextSpeakerResult = await checkNextSpeaker(context, messages);
 
           if (nextSpeakerResult == null) {
             logger.info(`Conversation completed in ${turnCount} turns; No next speaker;`);
@@ -147,7 +135,7 @@ async function startStream(config: SessionConfig): Promise<void> {
             outputHandlers.map(handler => handler.handleError(error))
           );
           logger.error("Error generating response", { error: error.message, turn: turnCount });
-          await recordTranscriptError(config, error);
+          await recordTranscriptError(context, error);
           messages.pop(); // Remove user message on error
           break;
         }

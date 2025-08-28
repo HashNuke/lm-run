@@ -1,8 +1,9 @@
 import { tool } from 'ai';
 import { z } from 'zod';
 import { readFileSync } from 'fs';
+import type { SessionContext } from '../types';
 
-export const Read = tool({
+export const Read = (context: SessionContext) => tool({
   description: 'Reads a file from the local filesystem',
   inputSchema: z.object({
     file_path: z.string().describe('The absolute path to the file to read'),

@@ -1,4 +1,4 @@
-import { countLines, hasError, extractToolOutput } from '../utils.js';
+import { countLines, hasError, extractToolOutput } from './utils.js';
 import type { InitialFormatterFunction, ResultFormatterFunction } from '../types.js';
 
 export const formatWriteInitial: InitialFormatterFunction = (toolCall) => {

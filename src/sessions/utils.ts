@@ -1,12 +1,22 @@
-import type { OutputHandler, TranscriptPaths } from "../types";
 import type { ModelMessage } from 'ai';
-import type { SessionConfig } from '../types';
+import type { SessionConfig, IoHandler } from '../types';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 
-export function displayTranscriptPaths(outputHandler: OutputHandler, transcriptPaths: TranscriptPaths) {
-  outputHandler.handleOutput(`Transcript (HTML): ${transcriptPaths.htmlPath}`);
-  outputHandler.handleOutput(`Transcript (JSONL): ${transcriptPaths.jsonlPath}`);
+export async function callHandlers(
+  context: any,
+  handlers: IoHandler[], 
+  method: string, 
+  ...args: any[]
+): Promise<any[]> {
+  return Promise.all(
+    handlers.map(handler => {
+      if (method in handler && typeof handler[method] === 'function') {
+        return (handler as any)[method](...args);
+      }
+      return undefined;
+    })
+  );
 }
 
 export function createInitMessages(config: SessionConfig): ModelMessage[] {

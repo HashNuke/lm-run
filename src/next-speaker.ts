@@ -1,7 +1,7 @@
 import { generateObject } from "ai";
 import { z } from "zod";
 import type { ModelMessage, SystemModelMessage } from "ai";
-import type { SessionConfig } from "./types";
+import type { SessionContext } from "./types";
 import { logger } from "./logger";
 import { getModelsByMode } from "./models-by-mode";
 
@@ -24,7 +24,7 @@ Rules:
 Focus only on the last few messages to make your decision.`;
 
 export async function checkNextSpeaker(
-  config: SessionConfig,
+  context: SessionContext,
   messages: ModelMessage[]
 ): Promise<NextSpeakerResponse | null> {
 

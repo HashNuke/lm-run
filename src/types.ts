@@ -1,10 +1,5 @@
 import type { StreamTextResult, ToolSet } from "ai";
 
-export interface InputHandler {
-  readInput(): Promise<string | null>;
-  close(): void;
-}
-
 export type TranscriptPaths = {
   jsonlPath: string; htmlPath: string
 }
@@ -30,23 +25,32 @@ export interface ToolConfig {
 }
 
 export interface SessionContext {
-  sessionId: string;
+  id: string;
   sessionType: SessionType;
+  config: SessionConfig;  // Original configuration preserved
+  model: any;  // The initialized language model
   transcriptPaths?: TranscriptPaths;
-  models?: string;
   mcpStatus?: MCPStatus;
   toolConfig?: ToolConfig;
-  [key: string]: any;
 }
 
-export interface OutputHandler {
-  intro(context: SessionContext): void | Promise<void>;
-  handleOutput(message: any): void | Promise<void>;
-  handleTurnStart(): void | Promise<void>;
-  handleStreamResult(turnResult: StreamTextResult<ToolSet, never>): Promise<void>;
-  handleError(error: any): void | Promise<void>;
+export interface IoHandler {
+  // input
+  readInput?(): Promise<string | null>;
+  pauseInput?(): void;
+  resumeInput?(): void;
+
+  // output
+  intro?(context: SessionContext): void | Promise<void>;
+  handleOutput?(message: any): void | Promise<void>;
+  handleTurnStart?(abortController?: AbortController): void | Promise<void>;
+  handleTurnEnd?(): void | Promise<void>;
+  handleStreamResult?(turnResult: StreamTextResult<ToolSet, never>): Promise<void>;
+  handleError?(error: any): void | Promise<void>;
   handleInterruption?(): void | Promise<void>;
-  close(): void;
+  showGoodbye?(): void | Promise<void>;
+
+  close?(): void;
 }
 
 export type SessionType = 'chat' | 'run' | 'stream';

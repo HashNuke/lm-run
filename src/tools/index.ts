@@ -21,23 +21,30 @@ import { ToolRegistry } from './registry.js';
 export const toolRegistry = new ToolRegistry();
 
 /**
- * Initialize and register all available tools
+ * Initialize and register all tool factories
  */
-export function initializeTools(): void {
+export function initializeToolFactories(): void {
   // Clear any existing tools
   toolRegistry.clearPermissions();
 
-  // Register all AI SDK tools directly
-  toolRegistry.register('Read', Read);
-  toolRegistry.register('Write', Write);
-  toolRegistry.register('Bash', Bash);
-  toolRegistry.register('BashOutput', BashOutput);
-  toolRegistry.register('KillBash', KillBash);
-  toolRegistry.register('Grep', Grep);
-  toolRegistry.register('Glob', Glob);
-  toolRegistry.register('LS', Ls);
-  toolRegistry.register('Edit', Edit);
-  toolRegistry.register('WebFetch', WebFetch);
-  toolRegistry.register('TodoWrite', TodoWrite);
+  // Register all tool factories (they will be instantiated with session context later)
+  toolRegistry.registerFactory('Read', Read);
+  toolRegistry.registerFactory('Write', Write);
+  toolRegistry.registerFactory('Bash', Bash);
+  toolRegistry.registerFactory('BashOutput', BashOutput);
+  toolRegistry.registerFactory('KillBash', KillBash);
+  toolRegistry.registerFactory('Grep', Grep);
+  toolRegistry.registerFactory('Glob', Glob);
+  toolRegistry.registerFactory('LS', Ls);
+  toolRegistry.registerFactory('Edit', Edit);
+  toolRegistry.registerFactory('WebFetch', WebFetch);
+  toolRegistry.registerFactory('TodoWrite', TodoWrite);
+}
+
+/**
+ * @deprecated Use initializeToolFactories instead
+ */
+export function initializeTools(): void {
+  initializeToolFactories();
 }
 

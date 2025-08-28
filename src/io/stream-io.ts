@@ -1,12 +1,62 @@
-import type { SessionContext } from "../types";
+import type { SessionContext, IoHandler } from "../types";
 import type { StreamTextResult, ToolSet } from "ai";
-import { BaseOutputHandler } from "./base-output-handler";
 
 /**
  * StreamOutputHandler - JSON stream output to stdout
  * Used for 'stream' session type
  */
-export class StreamOutputHandler extends BaseOutputHandler {
+export class StreamIoHandler implements IoHandler {
+
+  private buffer: string = "";
+  private closed: boolean = false;
+
+  constructor() {
+    process.stdin.setEncoding('utf8');
+  }
+
+  async readInput(): Promise<string | null> {
+    if (this.closed) return null;
+
+    return new Promise((resolve) => {
+      const onData = (chunk: string) => {
+        this.buffer += chunk;
+
+        // Try to parse complete JSON objects from buffer
+        const lines = this.buffer.split('\n');
+
+        for (let i = 0; i < lines.length - 1; i++) {
+          const line = lines[i]?.trim();
+          if (line) {
+            try {
+              const parsed = JSON.parse(line);
+              // Remove processed line from buffer
+              this.buffer = lines.slice(i + 1).join('\n');
+
+              // Clean up listeners
+              process.stdin.removeListener('data', onData);
+              process.stdin.removeListener('end', onEnd);
+
+              // Return the prompt from JSON
+              resolve(parsed.prompt || parsed.message || parsed.content || null);
+              return;
+            } catch (e) {
+              // Not valid JSON yet, continue buffering
+            }
+          }
+        }
+      };
+
+      const onEnd = () => {
+        this.closed = true;
+        process.stdin.removeListener('data', onData);
+        resolve(null);
+      };
+
+      process.stdin.on('data', onData);
+      process.stdin.once('end', onEnd);
+    });
+  }
+
   intro(context: SessionContext): void {
     const output = {
       type: 'intro',
@@ -67,6 +117,8 @@ export class StreamOutputHandler extends BaseOutputHandler {
   }
 
   close(): void {
+    this.closed = true;
+
     // Send end-of-stream marker
     const endMarker = {
       type: 'end',

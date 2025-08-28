@@ -10,8 +10,8 @@
     "stream": "bun run index.ts --stream",
     "chat:google": "bun run chat --profile google",
     "run:google": "bun run run --profile google",
-    "chat:groq": "bun run chat --profile groq",
-    "run:groq": "bun run run --profile groq",
+    "chat:groq": "bun run chat --profile groq-gpt",
+    "run:groq": "bun run run --profile groq-gpt",
     "chat:chutes": "bun run chat --profile chutes",
     "run:chutes": "bun run run --profile chutes"
   },
@@ -35,6 +35,7 @@
     "@modelcontextprotocol/sdk": "^1.17.3",
     "@types/glob": "^9.0.0",
     "@types/js-yaml": "^4.0.9",
+    "@types/terminal-kit": "^2.5.7",
     "ai": "^5.0.25",
     "glob": "^11.0.3",
     "handlebars": "^4.7.8",

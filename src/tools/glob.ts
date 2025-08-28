@@ -2,10 +2,11 @@ import { tool } from "ai";
 import { z } from "zod";
 import { exec } from "child_process";
 import { promisify } from "util";
+import type { SessionContext } from '../types';
 
 const execAsync = promisify(exec);
 
-export const Glob = tool({
+export const Glob = (context: SessionContext) => tool({
   description: "Search files by file name patterns",
   inputSchema: z.object({
     pattern: z.string().describe("glob pattern to match files against"),

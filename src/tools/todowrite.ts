@@ -3,85 +3,45 @@ import { z } from "zod";
 import * as fs from "fs";
 import * as path from "path";
 import { globalConfigDir } from "../config";
-import type { SessionConfig } from "../types";
-import { describeModelsConfig } from "../model-utils";
-import { v7 as uuidv7 } from "uuid";
+import type { SessionContext } from "../types";
 
-// Cache for session states to avoid recreating sessions
-const sessionStates = new Map<string, { sessionId: string; todoPath: string }>();
-
-function getSessionKey(config: SessionConfig): string {
-  // Create a unique key based on session characteristics
-  const modelsDescription = describeModelsConfig(config.models);
-  return `${config.sessionType}-${modelsDescription}`;
+function getTodoPath(context: SessionContext): string {
+  const todoDir = path.join(globalConfigDir(), 'todos');
+  return path.join(todoDir, `${context.id}.json`);
 }
 
-async function getOrCreateTodoSession(config: SessionConfig): Promise<{ sessionId: string; todoPath: string }> {
-  const sessionKey = getSessionKey(config);
+const TodoItem = z.object({
+  content: z.string().min(1).describe("The task description"),
+  status: z.enum(["pending", "in_progress", "completed"]).describe("Current status of the task"),
+  activeForm: z.string().min(1).describe("The active form of the task description (present continuous)"),
+})
 
-  if (sessionStates.has(sessionKey)) {
-    return sessionStates.get(sessionKey)!;
-  }
+const OutputSchema = z.string().describe("The todos formatted as markdown with summary");
 
-  const todoDir = path.join(globalConfigDir(), 'todos', sessionKey);
-
-  // Ensure todo directory exists
-  await fs.promises.mkdir(todoDir, { recursive: true });
-
-  // Generate session ID and filename using only uuidv7
-  const sessionId = uuidv7();
-  const filename = `${sessionId}.todo.txt`;
-  const todoPath = path.join(todoDir, filename);
-
-  const sessionState = { sessionId, todoPath };
-  sessionStates.set(sessionKey, sessionState);
-
-  return sessionState;
-}
-
-// This would normally be injected or passed from the execution context
-// For now, we'll need to create a mock config or find another way to get it
-function getMockSessionConfig(): SessionConfig {
-  return {
-    sessionType: 'chat',
-    models: {
-      lite: { provider: 'openai', model: 'gpt-4o-mini' },
-      work: { provider: 'openai', model: 'gpt-4o' },
-      think: { provider: 'openai', model: 'gpt-4o' },
-    },
-  };
-}
-
-export const TodoWrite = tool({
+export const TodoWrite = (context: SessionContext) => tool({
   description: "Create and manage a structured task list for your current coding session",
   inputSchema: z.object({
-    todos: z.array(
-      z.object({
-        content: z.string().min(1).describe("The task description"),
-        status: z.enum(["pending", "in_progress", "completed"]).describe("Current status of the task"),
-      })
-    ).describe("The updated todo list"),
+    todos: z.array(TodoItem).describe("The updated todo list"),
   }),
-  execute: async ({ todos }) => {
+  outputSchema: OutputSchema,
+  execute: async ({ todos }): Promise<z.infer<typeof OutputSchema>> => {
     try {
-      // TODO: Get actual session config from execution context
-      const config = getMockSessionConfig();
-      const { todoPath } = await getOrCreateTodoSession(config);
+      // Get the todo file path for this session
+      const todoPath = getTodoPath(context);
 
-      // Format todos as text
-      const todoText = todos
-        .map((todo, index) => {
-          const statusSymbol = {
-            pending: "[ ]",
-            in_progress: "[~]",
-            completed: "[x]",
-          }[todo.status];
-          return `${index + 1}. ${statusSymbol} ${todo.content}`;
+      // Ensure the todos directory exists
+      await fs.promises.mkdir(path.dirname(todoPath), { recursive: true });
+
+      // Store todos as JSON (same schema as input)
+      await fs.promises.writeFile(todoPath, JSON.stringify(todos, null, 2), "utf-8");
+
+      // Format todos as markdown
+      const todoMarkdown = todos
+        .map((todo) => {
+          const checkbox = todo.status === "completed" ? "[x]" : "[ ]";
+          return `- ${checkbox} ${todo.content}`;
         })
         .join("\n");
-
-      // Write to file
-      await fs.promises.writeFile(todoPath, todoText, "utf-8");
 
       const summary = {
         pending: todos.filter(t => t.status === "pending").length,
@@ -89,15 +49,9 @@ export const TodoWrite = tool({
         completed: todos.filter(t => t.status === "completed").length,
       };
 
-      return {
-        results: `Todo list updated with ${todos.length} items (${summary.completed} completed, ${summary.in_progress} in progress, ${summary.pending} pending)`,
-        todoPath,
-        summary,
-      };
+      return `Todo list updated with ${todos.length} items (${summary.completed} completed)\n\n${todoMarkdown}`;
     } catch (error) {
-      return {
-        results: `Error updating todo list: ${error}`,
-      };
+      return `Error updating todo list: ${error}`;
     }
   },
 });

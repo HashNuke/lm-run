@@ -1,14 +1,14 @@
 import type { StepResult } from "ai";
-import type { SessionConfig } from "./types";
+import type { SessionContext } from "./types";
 import { recordTranscriptStep } from "./transcript";
 
 /**
  * Creates an onStepFinish callback handler for AI SDK stream/generate operations
- * @param config The session configuration
+ * @param context The session context
  * @returns An async callback function for onStepFinish
  */
-export function createOnStepFinishHandler(config: SessionConfig) {
+export function createOnStepFinishHandler(context: SessionContext) {
   return async (stepResult: StepResult<any>) => {
-    await recordTranscriptStep(config, stepResult);
+    await recordTranscriptStep(context, stepResult);
   };
 }

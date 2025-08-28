@@ -1,4 +1,4 @@
-import { extractToolOutput, hasError, htmlEntityToChar } from '../utils.js';
+import { extractToolOutput, hasError, htmlEntityToChar } from './utils.js';
 import type { InitialFormatterFunction, ResultFormatterFunction } from '../types.js';
 
 export const formatTodoWriteInitial: InitialFormatterFunction = (toolCall) => {

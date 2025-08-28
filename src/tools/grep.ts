@@ -2,6 +2,7 @@ import { tool } from "ai";
 import { z } from "zod";
 import { exec } from "child_process";
 import { promisify } from "util";
+import type { SessionContext } from '../types';
 
 const execAsync = promisify(exec);
 
@@ -56,7 +57,7 @@ let schema = z.object({
 
 type GrepInput = z.output<typeof schema>;
 
-export const Grep = tool({
+export const Grep = (context: SessionContext) => tool({
   description: "Fast file search and file pattern matching tool",
   inputSchema: schema,
   execute: async ({

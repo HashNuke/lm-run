@@ -2,10 +2,11 @@ import { tool } from 'ai';
 import { z } from 'zod';
 import { exec } from 'child_process';
 import { promisify } from 'util';
+import type { SessionContext } from '../types';
 
 const execAsync = promisify(exec);
 
-export const Ls = tool({
+export const Ls = (context: SessionContext) => tool({
   description: 'Lists files and directories in a given path',
   inputSchema: z.object({
     path: z.string().describe('The absolute path to the directory to list (MUST be absolute; not relative path)'),

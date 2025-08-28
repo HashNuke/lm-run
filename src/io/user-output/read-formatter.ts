@@ -1,4 +1,4 @@
-import { extractToolOutput, truncateWithCount, hasError } from '../utils.js';
+import { extractToolOutput, truncateWithCount, hasError } from './utils.js';
 import type { InitialFormatterFunction, ResultFormatterFunction } from '../types.js';
 
 export const formatReadInitial: InitialFormatterFunction = (toolCall) => {

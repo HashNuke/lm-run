@@ -4,9 +4,11 @@ import * as path from 'path';
 import { globalConfigDir } from './config';
 import { v4 as uuidv4 } from 'uuid';
 import { VERSION } from './info';
+import type { LanguageModelUsage, ModelMessage } from 'ai';
 
-const LOG_DIR = path.join(globalConfigDir(), 'logs');
-const GLOBAL_LOG_FILE = path.join(globalConfigDir(), 'lm-run.log');
+const LOG_DIR = path.join(globalConfigDir(), 'logs')
+const TRANSCRIPT_DIR = path.join(globalConfigDir(), 'transcripts')
+const GLOBAL_LOG_FILE = path.join(globalConfigDir(), 'lm-run.log')
 
 if (!fs.existsSync(LOG_DIR)) {
   fs.mkdirSync(LOG_DIR, { recursive: true });
@@ -53,7 +55,7 @@ export function createLogger(config: LoggerConfig = {}): Logger<ILogObj> {
   if (sessionId) {
     const sessionLogFile = path.join(LOG_DIR, `${sessionId}.log`);
     const sessionFileStream = fs.createWriteStream(sessionLogFile, { flags: 'a' });
-    
+
     logger.attachTransport((logObj) => {
       const logString = JSON.stringify(logObj) + '\n';
       sessionFileStream.write(logString);
@@ -74,12 +76,12 @@ export function createLogger(config: LoggerConfig = {}): Logger<ILogObj> {
 // Create or get session-specific logger
 export function getSessionLogger(sessionId: string, isInteractive: boolean = false): Logger<ILogObj> {
   const key = `${sessionId}-${isInteractive}`;
-  
+
   if (!sessionLoggers.has(key)) {
     const logger = createLogger({ isInteractive, sessionId });
     sessionLoggers.set(key, logger);
   }
-  
+
   return sessionLoggers.get(key)!;
 }
 
@@ -93,16 +95,16 @@ interface SessionLogEntry {
   timestamp: string;
   uuid: string;
   requestId?: string;
-  message: any;
+  message: ModelMessage;
   toolUseResult?: any;
 }
 
 // Get git branch
 function getGitBranch(): string {
   try {
-    const result = require('child_process').execSync('git rev-parse --abbrev-ref HEAD', { 
-      encoding: 'utf8', 
-      stdio: ['ignore', 'pipe', 'ignore'] 
+    const result = require('child_process').execSync('git rev-parse --abbrev-ref HEAD', {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore']
     });
     return result.trim();
   } catch {
@@ -115,13 +117,16 @@ function getVersion(): string {
   return VERSION.toString();
 }
 
+export function transcriptPath(sessionId: string): string {
+  return path.join(TRANSCRIPT_DIR, `${sessionId}.jsonl`);
+}
+
 // Session-specific logging function with custom format
 export function logSessionMessage(
-  sessionId: string, 
-  messageType: 'user' | 'assistant',
-  message: any,
+  sessionId: string,
+  message: ModelMessage,
+  destination: 'log' | 'transcript' = 'log',
   options: {
-    usageStats?: any;
     parentUuid?: string;
     requestId?: string;
     messageId?: string;
@@ -131,8 +136,12 @@ export function logSessionMessage(
     toolUseResult?: any;
   } = {}
 ): void {
-  const sessionLogFile = path.join(LOG_DIR, `${sessionId}.log`);
-  
+  let sessionLogFile = path.join(LOG_DIR, `${sessionId}.log`);
+  if (destination == 'transcript') {
+    sessionLogFile = transcriptPath(sessionId);
+  }
+
+
   const logEntry: SessionLogEntry = {
     parentUuid: options.parentUuid,
     cwd: process.cwd(),
@@ -142,27 +151,11 @@ export function logSessionMessage(
     timestamp: new Date().toISOString(),
     uuid: uuidv4(),
     requestId: options.requestId,
-    message: messageType === 'user' 
-      ? {
-          role: 'user',
-          content: typeof message === 'string' ? message : message.content
-        }
-      : {
-          id: options.messageId,
-          type: 'message',
-          role: 'assistant',
-          model: options.model,
-          content: Array.isArray(message.content) ? message.content : message,
-          stop_reason: options.stopReason,
-          stop_sequence: null,
-          stop_sequences: options.stopSequences,
-          usage: options.usageStats
-        },
-    ...(options.toolUseResult && { toolUseResult: options.toolUseResult })
+    message: message
   };
-  
+
   const logString = JSON.stringify(logEntry) + '\n';
-  
+
   try {
     fs.appendFileSync(sessionLogFile, logString, 'utf8');
   } catch (error) {

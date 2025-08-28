@@ -9,31 +9,42 @@ import { createMCPToolWrappers } from '../mcp/tool-wrapper.js';
 import { logger } from '../logger.js';
 
 export class ToolRegistry {
-  private tools = new Map<string, any>(); // AI SDK tools
+  private toolFactories = new Map<string, (context: any) => any>(); // Tool factory functions
+  private instantiatedTools = new Map<string, any>(); // Instantiated tools for current session
   private mcpTools = new Map<string, any>(); // MCP tools (also AI SDK format)
   private allowedTools = new Set<string>();
   private deniedTools = new Set<string>();
   private yoloMode = false;
 
   /**
-   * Register a tool in the registry
+   * Register a tool factory in the registry
    */
-  register(name: string, tool: any): void {
-    this.tools.set(name, tool);
+  registerFactory(name: string, factory: (context: any) => any): void {
+    this.toolFactories.set(name, factory);
   }
 
   /**
-   * Get a tool by name
+   * Initialize tools for a session by instantiating all factories with context
+   */
+  initializeSessionTools(context: any): void {
+    this.instantiatedTools.clear();
+    for (const [name, factory] of this.toolFactories) {
+      this.instantiatedTools.set(name, factory(context));
+    }
+  }
+
+  /**
+   * Get a tool by name (from instantiated session tools or MCP tools)
    */
   getTool(name: string): any {
-    return this.tools.get(name) || this.mcpTools.get(name);
+    return this.instantiatedTools.get(name) || this.mcpTools.get(name);
   }
 
   /**
-   * Get all registered tools
+   * Get all registered tools (factories + MCP tools)
    */
   getAllTools(): string[] {
-    return [...this.tools.keys(), ...this.mcpTools.keys()];
+    return [...this.toolFactories.keys(), ...this.mcpTools.keys()];
   }
 
   /**
@@ -143,7 +154,7 @@ export class ToolRegistry {
    * Check if a tool is available (exists in registry)
    */
   isToolAvailable(toolName: string): boolean {
-    return this.tools.has(toolName) || this.mcpTools.has(toolName);
+    return this.toolFactories.has(toolName) || this.mcpTools.has(toolName);
   }
 
   /**
@@ -191,7 +202,7 @@ export class ToolRegistry {
         result.warnings.push(`Tool ${toolName} requires MCP server '${serverName}' to be connected`);
       } else {
         // Built-in tool
-        if (this.tools.has(toolName)) {
+        if (this.toolFactories.has(toolName)) {
           result.valid.push(toolName);
         } else {
           result.invalid.push(toolName);
@@ -227,8 +238,8 @@ export class ToolRegistry {
   getAvailableTools(): Record<string, any> {
     const result: Record<string, any> = {};
 
-    // Add built-in tools that are allowed
-    for (const [name, tool] of this.tools) {
+    // Add instantiated session tools that are allowed
+    for (const [name, tool] of this.instantiatedTools) {
       if (this.isToolAllowed(name)) {
         result[name] = tool;
       }
@@ -253,7 +264,7 @@ export class ToolRegistry {
     denied: number;
   } {
     return {
-      total: this.tools.size + this.mcpTools.size,
+      total: this.toolFactories.size + this.mcpTools.size,
       allowed: this.allowedTools.size,
       denied: this.deniedTools.size,
     };

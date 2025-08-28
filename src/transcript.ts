@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { globalConfigDir } from './config';
-import type { SessionConfig } from './types';
+import type { SessionContext } from './types';
 import { describeModelsConfig } from './model-utils';
 import { v7 as uuidv7 } from 'uuid';
 import type { ProviderConfig } from './types';
@@ -26,14 +26,14 @@ interface TranscriptSessionState {
 // Cache for session states to avoid recreating sessions
 const sessionStates = new Map<string, TranscriptSessionState>();
 
-function getSessionKey(config: SessionConfig): string {
+function getSessionKey(context: SessionContext): string {
   // Create a unique key based on session characteristics
-  const modelsDescription = describeModelsConfig(config.models);
-  return `${config.sessionType}-${modelsDescription}`;
+  const modelsDescription = describeModelsConfig(context.config.models);
+  return `${context.sessionType}-${modelsDescription}`;
 }
 
-async function getOrCreateSessionState(config: SessionConfig): Promise<TranscriptSessionState> {
-  const sessionKey = getSessionKey(config);
+async function getOrCreateSessionState(context: SessionContext): Promise<TranscriptSessionState> {
+  const sessionKey = getSessionKey(context);
 
   if (sessionStates.has(sessionKey)) {
     return sessionStates.get(sessionKey)!;
@@ -44,8 +44,8 @@ async function getOrCreateSessionState(config: SessionConfig): Promise<Transcrip
   // Ensure transcript directory exists
   await fs.promises.mkdir(transcriptDir, { recursive: true });
 
-  // Generate session ID and filename using only uuidv7
-  const sessionId = uuidv7();
+  // Use the session ID from the context
+  const sessionId = context.id;
   const filename = `${sessionId}.jsonl`;
   const transcriptPath = path.join(transcriptDir, filename);
   const htmlPath = path.join(transcriptDir, `${sessionId}.html`);
@@ -59,7 +59,7 @@ async function getOrCreateSessionState(config: SessionConfig): Promise<Transcrip
     timestamp: new Date().toISOString(),
     type: 'session-start',
     data: {
-      sessionConfig: config,
+      sessionConfig: context.config,
       sessionId: sessionId
     }
   });
@@ -70,16 +70,16 @@ async function getOrCreateSessionState(config: SessionConfig): Promise<Transcrip
 /**
  * Get sessionId for current session (used by logging)
  */
-export async function getSessionId(config: SessionConfig): Promise<string> {
-  const session = await getOrCreateSessionState(config);
+export async function getSessionId(context: SessionContext): Promise<string> {
+  const session = await getOrCreateSessionState(context);
   return session.sessionId;
 }
 
 /**
  * Initialize a new transcript session
  */
-export async function initializeTranscript(config: SessionConfig): Promise<{ jsonlPath: string; htmlPath: string; sessionId: string }> {
-  const session = await getOrCreateSessionState(config);
+export async function initializeTranscript(context: SessionContext): Promise<{ jsonlPath: string; htmlPath: string; sessionId: string }> {
+  const session = await getOrCreateSessionState(context);
 
   // Generate initial HTML transcript for chat sessions
   await generateHtmlTranscript(config);
@@ -94,8 +94,8 @@ export async function initializeTranscript(config: SessionConfig): Promise<{ jso
 /**
  * Record a step completion
  */
-export async function recordTranscriptStep(config: SessionConfig, stepData: StepResult<any>): Promise<void> {
-  const session = await getOrCreateSessionState(config);
+export async function recordTranscriptStep(context: SessionContext, stepData: StepResult<any>): Promise<void> {
+  const session = await getOrCreateSessionState(context);
   await writeTranscriptEntry(session.transcriptPath, {
     id: session.sessionId,
     timestamp: new Date().toISOString(),
@@ -110,8 +110,8 @@ export async function recordTranscriptStep(config: SessionConfig, stepData: Step
 /**
  * Record user input
  */
-export async function recordTranscriptInput(config: SessionConfig, input: string): Promise<void> {
-  const session = await getOrCreateSessionState(config);
+export async function recordTranscriptInput(context: SessionContext, input: string): Promise<void> {
+  const session = await getOrCreateSessionState(context);
   await writeTranscriptEntry(session.transcriptPath, {
     id: session.sessionId,
     timestamp: new Date().toISOString(),
@@ -126,8 +126,8 @@ export async function recordTranscriptInput(config: SessionConfig, input: string
 /**
  * Record assistant output
  */
-export async function recordTranscriptOutput(config: SessionConfig, output: any): Promise<void> {
-  const session = await getOrCreateSessionState(config);
+export async function recordTranscriptOutput(context: SessionContext, output: any): Promise<void> {
+  const session = await getOrCreateSessionState(context);
   await writeTranscriptEntry(session.transcriptPath, {
     id: session.sessionId,
     timestamp: new Date().toISOString(),
@@ -142,8 +142,8 @@ export async function recordTranscriptOutput(config: SessionConfig, output: any)
 /**
  * Record an error
  */
-export async function recordTranscriptError(config: SessionConfig, error: string | Error): Promise<void> {
-  const session = await getOrCreateSessionState(config);
+export async function recordTranscriptError(context: SessionContext, error: string | Error): Promise<void> {
+  const session = await getOrCreateSessionState(context);
   const errorData = typeof error === 'string'
     ? { message: error }
     : { message: error.message, stack: error.stack };
@@ -189,14 +189,14 @@ async function readTranscriptEntries(transcriptPath: string): Promise<Transcript
 /**
  * Generate HTML transcript from JSONL entries
  */
-async function generateHtmlTranscript(config: SessionConfig): Promise<void> {
+async function generateHtmlTranscript(context: SessionContext): Promise<void> {
   try {
     // Only generate HTML for chat sessions
-    if (config.sessionType !== 'chat') {
+    if (context.sessionType !== 'chat') {
       return;
     }
 
-    const session = await getOrCreateSessionState(config);
+    const session = await getOrCreateSessionState(context);
     const entries = await readTranscriptEntries(session.transcriptPath);
 
     // Always generate HTML even with just session-start entry

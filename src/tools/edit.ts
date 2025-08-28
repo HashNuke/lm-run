@@ -1,8 +1,9 @@
 import { tool } from "ai";
 import { z } from "zod";
 import { readFileSync, writeFileSync } from "fs";
+import type { SessionContext } from '../types';
 
-export const Edit = tool({
+export const Edit = (context: SessionContext) => tool({
   description: "Performs exact string replacements in files",
   inputSchema: z.object({
     file_path: z.string().describe("The absolute path to the file to modify"),

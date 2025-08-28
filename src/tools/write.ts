@@ -1,8 +1,9 @@
 import { tool } from 'ai';
 import { z } from 'zod';
 import { writeFileSync } from 'fs';
+import type { SessionContext } from '../types';
 
-export const Write = tool({
+export const Write = (context: SessionContext) => tool({
   description: 'Writes a file to the local filesystem. The file path to write to must be absolute path',
   inputSchema: z.object({
     file_path: z.string().describe('The absolute path to the file to write (MUST be absolute path; not relative path)'),

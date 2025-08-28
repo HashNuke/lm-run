@@ -1,13 +1,13 @@
 import { generateText, streamText, type StreamTextResult, type ToolSet, type ModelMessage } from "ai";
 import { toolRegistry } from "./tools/index.js";
-import type { SessionConfig } from "./types";
+import type { SessionContext } from "./types";
 import { createOnStepFinishHandler } from "./step-handlers";
 import { logger } from "./logger";
 import { checkNextSpeaker } from "./next-speaker";
 import { getModelsByMode } from "./models-by-mode";
 
 export function executeTurn(
-  config: SessionConfig,
+  context: SessionContext,
   messages: ModelMessage[],
   abortSignal: AbortSignal
 ): StreamTextResult<ToolSet, never> {
@@ -33,6 +33,6 @@ export function executeTurn(
 
   return streamText({
     ...generateConfig,
-    onStepFinish: createOnStepFinishHandler(config)
+    onStepFinish: createOnStepFinishHandler(context)
   });
 }

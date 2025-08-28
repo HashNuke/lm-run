@@ -3,10 +3,11 @@ import { z } from "zod";
 import { generateObject } from "ai";
 import TurndownService from "turndown";
 import { getModelsByMode } from "../models-by-mode";
+import type { SessionContext } from '../types';
 
 const turndown = new TurndownService();
 
-export const WebFetch = tool({
+export const WebFetch = (context: SessionContext) => tool({
   description: "Fetches content from a URL and processes it using AI",
   inputSchema: z.object({
     url: z.string().describe("URL to fetch content from"),

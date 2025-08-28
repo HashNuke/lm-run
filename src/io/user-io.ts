@@ -1,16 +1,24 @@
-import type { SessionContext } from "../types";
-import type { ModelMessage, ToolCallPart, ToolResultPart, StreamTextResult } from "ai";
+import type { IoHandler, SessionContext } from "../types";
+import type { ModelMessage, ToolCallPart, ToolSet, ToolResultPart, StreamTextResult } from "ai";
+import * as readline from "readline/promises";
+import { getAnsiColor, theme } from '../theme';
 import { terminal as term } from 'terminal-kit';
 import { applyColor } from '../theme';
 import { formatToolInitial, formatToolResult } from './user-output/index.js';
-import { BaseOutputHandler } from './base-output-handler';
 import { renderSpinnerFrame } from '../spinner';
 
 /**
  * UserOutputHandler - Formatted output for interactive user
  * Used for 'chat' session type
  */
-export class UserOutputHandler extends BaseOutputHandler {
+export class UserIoHandler implements IoHandler {
+  // input
+  private rl: readline.Interface;
+  private isPaused: boolean = false;
+  private escKeyListener?: (data: Buffer) => void;
+  private originalRawMode: boolean = false;
+  private abortController: AbortController | null = null;
+
   private currentStreamingLine: number | null = null;
   private spinnerInterval: NodeJS.Timeout | null = null;
   private spinnerStartTime: number = 0;
@@ -19,6 +27,20 @@ export class UserOutputHandler extends BaseOutputHandler {
   private activeToolCalls: ToolCallPart[] = [];
   private toolCallResults: Map<string, ToolResultPart> = new Map();
   private toolCallsStarted: boolean = false;
+
+  constructor() {
+    this.rl = readline.createInterface({
+      input: process.stdin,
+      output: process.stdout,
+      terminal: true,
+    });
+
+    // Handle SIGINT at the readline level to exit gracefully
+    this.rl.on('SIGINT', () => {
+      console.log('\nGoodbye!');
+      process.exit(0);
+    });
+  }
 
   intro(context: SessionContext): void {
     // Skip intro for stream mode (it handles its own output)
@@ -47,7 +69,7 @@ export class UserOutputHandler extends BaseOutputHandler {
     // Tool configuration
     if (context.toolConfig) {
       const { total, allowed, yoloMode, allowedTools, validation } = context.toolConfig;
-      
+
       // Tool validation warnings/errors
       if (validation) {
         if (validation.invalid.length > 0) {
@@ -92,7 +114,7 @@ export class UserOutputHandler extends BaseOutputHandler {
     }
   }
 
-  override handleError(error: any): void {
+  handleError(error: any): void {
     const errorMessage = error.message || "An unknown error occurred";
     this.handleOutput(`\nError generating response: ${errorMessage}\n`);
   }
@@ -105,14 +127,16 @@ export class UserOutputHandler extends BaseOutputHandler {
     process.stdout.write(' ∙∙∙\n'); // Static dots
     applyColor.userInterrupted('User interrupted');
     process.stdout.write('\n');
-  }
-
-  handleAbortTurn(): void {
     // Add explicit newline to help terminal state after aborted turn
     process.stdout.write('\n');
   }
 
-  override handleTurnStart(): void {
+  handleTurnStart(abortController?: AbortController): void {
+    // Store abort controller for ESC handling
+    if (abortController) {
+      this.abortController = abortController;
+    }
+    
     process.stdout.write('\n');
     // Write spinner first (3 dots)
     process.stdout.write('∙∙∙');
@@ -121,6 +145,15 @@ export class UserOutputHandler extends BaseOutputHandler {
     process.stdout.write(' ');
     // Start spinner animation after initial display
     this.startSpinner();
+    
+    // Enable ESC detection automatically
+    this.enableEscapeDetection();
+  }
+  
+  handleTurnEnd(): void {
+    // Clean up ESC detection and abort controller
+    this.disableEscapeDetection();
+    this.abortController = null;
   }
 
   showGoodbye(): void {
@@ -136,6 +169,95 @@ export class UserOutputHandler extends BaseOutputHandler {
     term.defaultColor();
   }
 
+  pauseInput(): void {
+    if (!this.isPaused) {
+      this.isPaused = true;
+    }
+  }
+
+  resumeInput(): void {
+    if (this.isPaused) {
+      this.rl.resume();
+      this.isPaused = false;
+    }
+  }
+
+  private enableEscapeDetection(): void {
+    // Clean up any existing listener first
+    this.disableEscapeDetection();
+
+    this.escKeyListener = (data: Buffer) => {
+      // Check if ESC key was pressed (keycode 27)
+      if (data.length === 1 && data[0] === 27) {
+        this.onEscapePressed();
+      }
+    };
+
+    // Store original raw mode state
+    this.originalRawMode = process.stdin.isRaw || false;
+
+    // Enable raw mode to capture individual keystrokes
+    if (process.stdin.setRawMode) {
+      process.stdin.setRawMode(true);
+    }
+
+    process.stdin.on('data', this.escKeyListener);
+  }
+  
+  private onEscapePressed(): void {
+    // Handle our own UI state
+    this.stopSpinner();
+    this.handleInterruption();
+    
+    // Signal abort to the turn execution
+    if (this.abortController) {
+      this.abortController.abort('User pressed ESC');
+    }
+  }
+
+  private disableEscapeDetection(): void {
+    if (this.escKeyListener) {
+      process.stdin.off('data', this.escKeyListener);
+      this.escKeyListener = undefined;
+
+      // Restore original raw mode state
+      if (process.stdin.setRawMode) {
+        process.stdin.setRawMode(this.originalRawMode);
+      }
+    }
+  }
+
+  async readInput(): Promise<string | null> {
+    try {
+      // Create colored prompt using theme colors
+      const promptColor = getAnsiColor(theme.promptSymbol);
+      const resetColor = '\x1b[0m';
+      const input = await this.rl.question(`\n${promptColor}>> ${resetColor}`);
+
+      if (input.toLowerCase() === "exit" || input === "/exit") {
+        return null;
+      }
+
+      if (!input.trim()) {
+        return this.readInput(); // Skip empty inputs and ask again
+      }
+
+      return input.trim();
+    } catch (error) {
+      // Handle Ctrl+C
+      return null;
+    }
+  }
+
+  close(): void {
+    // inputs
+    this.disableEscapeDetection();
+    this.rl.close();
+
+    // Stop spinner if still running
+    this.stopSpinner();
+  }
+
   private startSpinner(): void {
     this.spinnerStartTime = Date.now();
     const interval = 120;
@@ -144,10 +266,10 @@ export class UserOutputHandler extends BaseOutputHandler {
       // Calculate cursor position: move to start of line and forward to spinner position
       // The spinner is at the beginning of the line before "Assistant:"
       process.stdout.write('\r'); // Move to start of line
-      
+
       // Use the stateless renderSpinnerFrame function
       renderSpinnerFrame(this.spinnerStartTime, interval);
-      
+
       // Move cursor forward past spinner and space to Assistant label position
       process.stdout.write(' ');
       applyColor.assistantLabel('Assistant:');
@@ -156,12 +278,9 @@ export class UserOutputHandler extends BaseOutputHandler {
     this.spinnerInterval = setInterval(render, interval);
   }
 
-
   private async streamOutput(textStream: AsyncIterable<string>): Promise<void> {
     if (!textStream) return;
-
     let isFirstChunk = true;
-    let hasContent = false;
 
     try {
       for await (const chunk of textStream) {
@@ -176,10 +295,6 @@ export class UserOutputHandler extends BaseOutputHandler {
           isFirstChunk = false;
         }
 
-        // Just write the new chunk content
-        if (chunk.trim()) {
-          hasContent = true;
-        }
         process.stdout.write(chunk);
       }
 
@@ -243,7 +358,7 @@ export class UserOutputHandler extends BaseOutputHandler {
     }
   }
 
-  private displayAssistantMessage(message: any): void {
+  private displayAssistantMessage(message: ModelMessage): void {
     // Stop spinner if it's still running (fallback case when no streaming)
     this.stopSpinner();
 
@@ -410,10 +525,5 @@ export class UserOutputHandler extends BaseOutputHandler {
       }));
       await this.handleOutput(toolMessages);
     }
-  }
-
-  override close(): void {
-    // Stop spinner if still running
-    this.stopSpinner();
   }
 }

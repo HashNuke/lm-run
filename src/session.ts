@@ -1,16 +1,11 @@
-import type { InputHandler, OutputHandler } from "./types";
-import type { SessionType } from "./types";
-import { UserInputHandler } from "./io/user-input";
-import { StreamInputHandler } from "./io/stream-input";
-import { NullInputHandler } from "./io/null-input";
-import { UserOutputHandler } from "./io/user-output";
-import { StreamOutputHandler } from "./io/stream-output";
+import type { IoHandler, SessionType } from "./types";
+import { UserIoHandler } from "./io/user-io";
+import { StreamIoHandler } from "./io/stream-io";
 import { StdOutHandler } from "./io/stdout";
 import { LogHandler } from "./io/log-handler";
 
 export interface SessionHandlers {
-  inputHandler: InputHandler;
-  outputHandlers: OutputHandler[];
+  ioHandlers: IoHandler[];
 }
 
 export class SessionFactory {
@@ -24,24 +19,21 @@ export class SessionFactory {
    */
   static createSession(sessionType: SessionType, sessionId: string): SessionHandlers {
     const logHandler = new LogHandler(sessionId);
-    
+
     switch (sessionType) {
       case 'chat':
         return {
-          inputHandler: new UserInputHandler(),
-          outputHandlers: [new UserOutputHandler(), logHandler]
+          ioHandlers: [new UserIoHandler(), logHandler],
         };
 
       case 'run':
         return {
-          inputHandler: new NullInputHandler(),
-          outputHandlers: [new StdOutHandler(), logHandler],
+          ioHandlers: [new StdOutHandler(), logHandler],
         };
 
       case 'stream':
         return {
-          inputHandler: new StreamInputHandler(),
-          outputHandlers: [new StreamOutputHandler(), logHandler],
+          ioHandlers: [new StreamIoHandler(), logHandler],
         };
 
       default:

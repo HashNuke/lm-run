@@ -1,17 +1,19 @@
 import { initializeModelsByMode, getModelsByMode } from "./models-by-mode";
 import type { ProviderConfig } from "./types";
-import { initializeTools, toolRegistry } from "./tools/index.js";
-import type { SessionConfig, MCPStatus, ToolConfig, ToolValidation } from "./types";
+import { initializeToolFactories, toolRegistry } from "./tools/index.js";
+import type { SessionConfig, SessionContext, MCPStatus, ToolConfig, ToolValidation } from "./types";
 import { logger } from "./logger";
 import { MCPClientManager } from "./mcp/client-manager.js";
 import { describeModelsConfig } from "./model-utils";
+import { v7 as uuidv7 } from 'uuid';
 
-export async function setup(config: SessionConfig) {
+export async function setup(config: SessionConfig): Promise<SessionContext> {
+  const id = uuidv7();
   let mcpStatus: MCPStatus | undefined;
   let toolConfig: ToolConfig;
 
-  // Initialize built-in tools
-  initializeTools();
+  // Initialize built-in tool factories (register factories, don't instantiate yet)
+  initializeToolFactories();
 
   // Initialize MCP if configured
   if (config.mcpConfig) {
@@ -48,7 +50,7 @@ export async function setup(config: SessionConfig) {
       // Collect connection status
       const connected = mcpManager.getConnectedServers();
       const failed = mcpManager.getFailedServers();
-      
+
       mcpStatus = {
         connected,
         failed
@@ -103,7 +105,7 @@ export async function setup(config: SessionConfig) {
   toolConfig = {
     total: toolStats.total,
     allowed: toolStats.allowed,
-    yoloMode: config.yolo,
+    yoloMode: config.yolo || false,
     allowedTools: config.allowedTools,
     validation: toolValidation
   };
@@ -123,11 +125,18 @@ export async function setup(config: SessionConfig) {
     throw error; // Let the caller handle the error appropriately
   }
 
-  return {
+  // Create the SessionContext
+  const context: SessionContext = {
+    id,
+    sessionType: config.sessionType,
+    config,
     model,
-    setupInfo: {
-      mcpStatus,
-      toolConfig
-    }
+    mcpStatus,
+    toolConfig
   };
+
+  // Now instantiate all tool factories with the session context
+  toolRegistry.initializeSessionTools(context);
+
+  return context;
 }

@@ -1,4 +1,4 @@
-import { extractToolOutput, hasError } from '../utils.js';
+import { extractToolOutput, hasError } from './utils.js';
 import type { InitialFormatterFunction, ResultFormatterFunction } from '../types.js';
 
 export const formatKillBashInitial: InitialFormatterFunction = (toolCall) => {

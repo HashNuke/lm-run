@@ -1,252 +1,217 @@
 import type { ModelMessage } from "ai";
-import { SessionFactory } from "../session";
+import { UserIoHandler } from "../io/user-io";
+import { LogHandler } from "../io/log-handler";
+import { TranscriptHandler } from "../io/transcript-handler";
 import { logger, logSessionMessage } from "../logger";
 import { setup } from "../setup";
 import { executeTurn } from "../turn";
 import { checkNextSpeaker } from '../next-speaker'
-import type { SessionConfig } from "../types";
-import { toolRegistry } from "../tools/index.js";
+import type { SessionConfig, SessionContext, IoHandler } from "../types";
+
 import {
   initializeTranscript,
   recordTranscriptInput,
-  recordTranscriptOutput,
   recordTranscriptError,
-  getSessionId,
 } from "../transcript";
 import { handleSlashCommand } from "../slash-commands";
-import { createInitMessages } from './utils';
-import { theme } from '../theme';
+import { createInitMessages, callHandlers } from './utils';
 import { describeModelsConfig } from '../model-utils';
 
 async function startChat(config: SessionConfig): Promise<void> {
-  const transcriptPaths = await initializeTranscript(config);
-  const sessionId = transcriptPaths.sessionId;
+  // Set up model and tools - this returns the full SessionContext
+  const context = await setup(config);
 
-  const { inputHandler, outputHandlers } = SessionFactory.createSession(
-    config.sessionType, sessionId
-  );
+  // Create our handlers for this chat session
+  const handlers: IoHandler[] = [
+    new UserIoHandler(),
+    new LogHandler(context.id),
+    new TranscriptHandler(context.id)
+  ];
 
   try {
-    const setupResult = await setup(config);
-    const model = setupResult.model;
+    // Show introduction to user
+    await callHandlers(context, handlers, 'intro', context);
 
-    const context = {
-      sessionId,
-      sessionType: config.sessionType,
-      transcriptPaths,
-      models: describeModelsConfig(config.models),
-      mcpStatus: setupResult.setupInfo.mcpStatus,
-      toolConfig: setupResult.setupInfo.toolConfig,
-    };
+    // Initialize conversation with system messages
+    const messages = createInitMessages(context.config);
 
-    // Initialize all handlers
-    await Promise.all(
-      outputHandlers.map(handler => handler.intro(context))
-    );
+    logger.info("Starting interactive chat", { mode: 'chat' });
 
-    const messages = createInitMessages(config);
+    // Start the conversation loop
+    await runConversationLoop(context, handlers, messages);
 
-    logger.info("Starting interactive chat", {
-      mode: 'work'
-    });
+  } finally {
+    // Clean up when done
+    await callHandlers(context, handlers, 'close');
+  }
+}
 
-    let turnCount = 0;
+async function runConversationLoop(
+  context: SessionContext,
+  handlers: IoHandler[],
+  messages: ModelMessage[]
+): Promise<void> {
 
-    while (true) {
-      let input: string | null;
-      if (turnCount === 0 && config.initialPrompt) {
-        input = config.initialPrompt;
-      } else {
-        input = await inputHandler.readInput();
+  let conversationCount = 0;
+
+  while (true) {
+    // Get user input (use initial prompt on first turn if provided)
+    let userInput: string | null;
+    if (conversationCount === 0 && context.config.initialPrompt) {
+      userInput = context.config.initialPrompt;
+    } else {
+      const results = await callHandlers(context, handlers, 'readInput');
+      userInput = results.find(r => r !== undefined && r !== null) as string | null;
+    }
+
+    if (!userInput) {
+      await callHandlers(context, handlers, 'showGoodbye');
+      logger.info("Session ended by user");
+      break;
+    }
+
+    // Handle slash commands.
+    // These are not added to transcript.
+    // These are for now, just run locally.
+    const commandResult = handleSlashCommand(userInput);
+    if (commandResult.handled) {
+      if (commandResult.response) {
+        await callHandlers(context, handlers, 'handleOutput', commandResult.response);
       }
-
-      if (input === null) {
-        // Call showGoodbye on UI handlers only (not LogHandler)
-        for (const handler of outputHandlers) {
-          if ('showGoodbye' in handler && typeof handler.showGoodbye === 'function') {
-            handler.showGoodbye();
-          }
-        }
-        logger.info("Session ended by user");
+      if (commandResult.shouldExit) {
+        await callHandlers(context, handlers, 'showGoodbye');
+        logger.info("Session ended by exit command");
         break;
       }
-
-      const commandResult = handleSlashCommand(input);
-      if (commandResult.handled) {
-        if (commandResult.response) {
-          await Promise.all(
-            outputHandlers.map(handler => handler.handleOutput(commandResult.response))
-          );
-        }
-        if (commandResult.shouldExit) {
-          logger.info("Session ended by exit command");
-          break;
-        }
-        continue;
-      }
-
-      await recordTranscriptInput(config, input);
-      // Add user message to conversation
-      const userMessage = { role: "user", content: input } as ModelMessage;
-      messages.push(userMessage);
-
-      // Log the user message
-      logSessionMessage(sessionId, 'user', userMessage);
-
-      // Pause input during AI processing
-      if ('pauseInput' in inputHandler) {
-        (inputHandler as any).pauseInput();
-      }
-
-      let maxTurns = 20;
-      let turnWasAborted = false;
-
-      while (turnCount < maxTurns) {
-        turnCount++;
-        logger.info(`Turn ${turnCount}`, { messageCount: messages.length });
-
-        // Create abort controller for this turn
-        const abortController = new AbortController();
-        let escapeDetectionEnabled = false;
-
-        try {
-          // Start turn on all handlers
-          await Promise.all(
-            outputHandlers.map(handler => handler.handleTurnStart())
-          );
-
-          // Enable ESC key detection AFTER turn start
-          if ('enableEscapeDetection' in inputHandler) {
-            (inputHandler as any).enableEscapeDetection(() => {
-              // Handle interruption on UI handlers
-              for (const handler of outputHandlers) {
-                if ('stopSpinner' in handler && typeof handler.stopSpinner === 'function') {
-                  handler.stopSpinner();
-                }
-                if ('handleInterruption' in handler && typeof handler.handleInterruption === 'function') {
-                  handler.handleInterruption();
-                } else {
-                  // Fallback for handlers that don't have handleInterruption method
-                  handler.handleOutput('User interrupted');
-                }
-              }
-              abortController.abort('User pressed ESC');
-            });
-            escapeDetectionEnabled = true;
-            logger.info('ESC key detection enabled for turn', { turn: turnCount });
-          }
-
-          const turnResult = executeTurn(config, messages, abortController.signal);
-
-          // Let all output handlers process the turn result
-          await Promise.all(
-            outputHandlers.map(async (handler) => {
-              if (handler.handleStreamResult) {
-                await handler.handleStreamResult(turnResult);
-              }
-            })
-          );
-
-          const [response, finishReason, finalText] = await Promise.all([
-            turnResult.response,
-            turnResult.finishReason,
-            turnResult.text,
-          ]);
-
-          // Check if response and messages exist
-          if (!response || !response.messages) {
-            logger.warn("No response or messages received, ending conversation");
-            break;
-          }
-
-          // If no progress made, end conversation
-          if (response.messages.length === 0) {
-            logger.warn("No progress made, ending conversation");
-            break;
-          }
-
-          messages.push(...response.messages)
-
-          // return {
-          //   shouldContinue: nextSpeaker?.next_speaker === 'model',
-          //   reasoning: nextSpeaker?.reasoning
-          // };
-
-          // If finished cleanly, we're done
-          if (finalText && finishReason !== 'tool-calls') {
-            logger.info(`Conversation completed in ${turnCount} turns; Did not end with toolcall`);
-            break;
-          }
-
-          const nextSpeakerResult = await checkNextSpeaker(config, messages);
-
-          if (nextSpeakerResult == null) {
-            logger.info(`Conversation completed in ${turnCount} turns; No next speaker;`);
-            break;
-          }
-
-          if (nextSpeakerResult.nextSpeaker == 'model') {
-            messages.push({ role: 'user', content: 'Please continue.' });
-            logger.info('Model should continue speaking');
-          } else {
-            logger.info('User should speak');
-            break;
-          }
-
-        } catch (error: any) {
-          // Check if it was aborted by user
-          if (abortController.signal.aborted) {
-            logger.info("Turn aborted by user", { turn: turnCount });
-            turnWasAborted = true;
-            // Don't show error, just break from inner loop
-            break;
-          } else {
-            await Promise.all(
-              outputHandlers.map(handler => handler.handleError(error))
-            );
-            logger.error("Error generating response", { error: error.message, turn: turnCount });
-            await recordTranscriptError(config, error);
-            messages.pop(); // Remove user message on error
-            break;
-          }
-        } finally {
-          // Disable ESC detection after turn completes
-          if (escapeDetectionEnabled && 'disableEscapeDetection' in inputHandler) {
-            (inputHandler as any).disableEscapeDetection();
-          }
-        }
-      }
-
-      // Show turn info if we hit max turns
-      if (turnCount >= maxTurns) {
-        const warningMsg = `⚠️ Reached maximum turns (${maxTurns}), ending conversation`;
-        await Promise.all(
-          outputHandlers.map(handler => handler.handleOutput(warningMsg))
-        );
-        logger.warn(`Reached maximum turns (${maxTurns}), ending conversation`);
-      }
-
-      // Resume input after AI processing completes
-      if ('resumeInput' in inputHandler) {
-        (inputHandler as any).resumeInput();
-      }
-
-      // If turn was aborted by ESC, handle abort cleanup
-      if (turnWasAborted) {
-        await Promise.all(
-          outputHandlers.map(handler => {
-            if ('handleAbortTurn' in handler && typeof handler.handleAbortTurn === 'function') {
-              handler.handleAbortTurn();
-            }
-          })
-        );
-        turnWasAborted = false; // Reset for next iteration
-      }
+      continue;
     }
-  } finally {
-    inputHandler.close();
-    outputHandlers.forEach(handler => handler.close());
+
+    // Add user message to conversation
+    const userMessage: ModelMessage = { role: "user", content: userInput };
+    messages.push(userMessage);
+    await recordTranscriptInput(context, userInput);
+
+    // Log the user message
+    logSessionMessage(context.id, userMessage);
+
+    // Get AI response (may take multiple turns)
+    await callHandlers(context, handlers, 'pauseInput');
+
+    try {
+      const continueConversation = await runAiTurns(
+        context,
+        handlers,
+        messages
+      );
+
+      if (!continueConversation) {
+        break;
+      }
+    } finally {
+      await callHandlers(context, handlers, 'resumeInput');
+    }
+
+    conversationCount++;
   }
+}
+
+async function runAiTurns(
+  context: SessionContext,
+  handlers: IoHandler[],
+  messages: ModelMessage[]
+): Promise<boolean> {
+
+  const MAX_TURNS = 20;
+  let turnCount = 0;
+
+  while (turnCount < MAX_TURNS) {
+    turnCount++;
+    logger.info(`Turn ${turnCount}`, { messageCount: messages.length });
+
+    const abortController = new AbortController();
+
+    try {
+      // Start the turn (handlers get abort controller)
+      await callHandlers(context, handlers, 'handleTurnStart', abortController);
+
+      // Execute AI generation
+      const turnResult = executeTurn(context, messages, abortController.signal);
+
+      // Stream the response
+      await callHandlers(context, handlers, 'handleStreamResult', turnResult);
+
+      // Wait for completion
+      const [response, finishReason, finalText] = await Promise.all([
+        turnResult.response,
+        turnResult.finishReason,
+        turnResult.text,
+      ]);
+
+      // Check for valid response
+      if (!response || !response.messages) {
+        logger.warn("No response or messages received, ending conversation");
+        return false;
+      }
+
+      if (response.messages.length === 0) {
+        logger.warn("No progress made, ending conversation");
+        return false;
+      }
+
+      // Add AI response to conversation
+      messages.push(...response.messages);
+
+      // Check if AI finished with text (not a tool call)
+      if (finalText && finishReason !== 'tool-calls') {
+        logger.info(`Conversation completed in ${turnCount} turns; Did not end with toolcall`);
+        return true; // Turn complete, continue conversation
+      }
+
+      // Check who should speak next
+      const nextSpeakerResult = await checkNextSpeaker(context, messages);
+
+      if (nextSpeakerResult == null) {
+        logger.info(`Conversation completed in ${turnCount} turns; No next speaker;`);
+        return true; // Conversation complete
+      }
+
+      if (nextSpeakerResult.nextSpeaker === 'model') {
+        messages.push({ role: 'user', content: 'Please continue.' });
+        logger.info('Model should continue speaking');
+        // Continue to next iteration
+      } else {
+        logger.info('User should speak');
+        return true; // User's turn
+      }
+
+    } catch (error: any) {
+      if (abortController.signal.aborted) {
+        logger.info("Turn aborted by user", { turn: turnCount });
+        // Continue conversation after interrupt
+        return true;
+      }
+
+      // Real error occurred
+      await callHandlers(context, handlers, 'handleError', error);
+      logger.error("Error generating response", { error: error.message, turn: turnCount });
+      await recordTranscriptError(context, error);
+
+      // Remove failed user message
+      messages.pop();
+      return true; // Continue despite error
+
+    } finally {
+      // Clean up turn state
+      await callHandlers(context, handlers, 'handleTurnEnd');
+    }
+  }
+
+  // Hit max turns
+  const warningMsg = `⚠️ Reached maximum turns (${MAX_TURNS}), ending conversation`;
+  await callHandlers(context, handlers, 'handleOutput', warningMsg);
+  logger.warn(`Reached maximum turns (${MAX_TURNS}), ending conversation`);
+
+  return true;
 }
 
 export { startChat };

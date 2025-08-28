@@ -2,17 +2,17 @@ import type { ToolCallPart, ToolResultPart } from 'ai';
 import type { InitialFormatterFunction, ResultFormatterFunction } from './types.js';
 
 // Import all formatters
-import { formatBashInitial, formatBashResult } from './formatters/bash-formatter.js';
-import { formatBashOutputInitial, formatBashOutputResult } from './formatters/bash-output-formatter.js';
-import { formatKillBashInitial, formatKillBashResult } from './formatters/kill-bash-formatter.js';
-import { formatGrepInitial, formatGrepResult } from './formatters/grep-formatter.js';
-import { formatGlobInitial, formatGlobResult } from './formatters/glob-formatter.js';
-import { formatReadInitial, formatReadResult } from './formatters/read-formatter.js';
-import { formatWriteInitial, formatWriteResult } from './formatters/write-formatter.js';
-import { formatEditInitial, formatEditResult } from './formatters/edit-formatter.js';
-import { formatLSInitial, formatLSResult } from './formatters/ls-formatter.js';
-import { formatTodoWriteInitial, formatTodoWriteResult } from './formatters/todowrite-formatter.js';
-import { formatWebFetchInitial, formatWebFetchResult } from './formatters/webfetch-formatter.js';
+import { formatBashInitial, formatBashResult } from './bash-formatter.js';
+import { formatBashOutputInitial, formatBashOutputResult } from './bash-output-formatter.js';
+import { formatKillBashInitial, formatKillBashResult } from './kill-bash-formatter.js';
+import { formatGrepInitial, formatGrepResult } from './grep-formatter.js';
+import { formatGlobInitial, formatGlobResult } from './glob-formatter.js';
+import { formatReadInitial, formatReadResult } from './read-formatter.js';
+import { formatWriteInitial, formatWriteResult } from './write-formatter.js';
+import { formatEditInitial, formatEditResult } from './edit-formatter.js';
+import { formatLSInitial, formatLSResult } from './ls-formatter.js';
+import { formatTodoWriteInitial, formatTodoWriteResult } from './todowrite-formatter.js';
+import { formatWebFetchInitial, formatWebFetchResult } from './webfetch-formatter.js';
 
 // Formatter registry
 const initialFormatters: Record<string, InitialFormatterFunction> = {

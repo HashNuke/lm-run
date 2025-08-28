@@ -61,7 +61,7 @@ export class StreamIoHandler implements IoHandler {
     const output = {
       type: 'intro',
       timestamp: new Date().toISOString(),
-      sessionId: context.sessionId,
+      sessionId: context.id,
       sessionType: context.sessionType,
     };
     process.stdout.write(JSON.stringify(output) + '\n');

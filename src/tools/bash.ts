@@ -15,7 +15,7 @@ const outputSchema = z.object({
   stdout: z.string().optional().describe("The stdout of the command."),
   stderr: z.string().optional().describe("The stderr of the command."),
   exitCode: z.number().optional().describe("The exit code of the command."),
-  processId: z
+  bashId: z
     .string()
     .optional()
     .describe(
@@ -75,11 +75,11 @@ export const Bash = (context: SessionContext) =>
     ): Promise<OutputType> => {
       try {
         if (run_in_background) {
-          const processId = `bg_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+          const bashId = `bg_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
 
           // Create temporary files for stdout and stderr
-          const stdoutFile = join(tmpdir(), `${processId}_stdout.log`);
-          const stderrFile = join(tmpdir(), `${processId}_stderr.log`);
+          const stdoutFile = join(tmpdir(), `${bashId}_stdout.log`);
+          const stderrFile = join(tmpdir(), `${bashId}_stderr.log`);
 
           const stdoutStream = createWriteStream(stdoutFile);
           const stderrStream = createWriteStream(stderrFile);
@@ -105,11 +105,11 @@ export const Bash = (context: SessionContext) =>
               } catch (error) {
                 // Ignore cleanup errors
               }
-              backgroundProcesses.delete(processId);
+              backgroundProcesses.delete(bashId);
             }, 1000);
           });
 
-          backgroundProcesses.set(processId, {
+          backgroundProcesses.set(bashId, {
             process: childProcess,
             stdoutFile,
             stderrFile,
@@ -120,8 +120,8 @@ export const Bash = (context: SessionContext) =>
           });
 
           return {
-            processId,
-            message: `Command started in background with processID: ${command}`
+            bashId,
+            message: `Command started in background with bashID: ${command}`
           };
         } else {
           const maxTimeout = Math.min(timeout, 600000);

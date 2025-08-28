@@ -49,9 +49,10 @@ export function formatToolInitial(context: SessionContext, toolCall: ToolCallPar
   if (formatter) {
     return formatter(context, toolCall);
   }
-  
+
   // Fallback for unknown tools
-  return `⠋ ${toolCall.toolName}: ${JSON.stringify(toolCall.args)}`;
+  const toolInput = toolCall.input ||(toolCall as any).args
+  return `⠋ ${toolCall.toolName}: ${JSON.stringify(toolInput)}`;
 }
 
 export function formatToolResult(context: SessionContext, toolCall: ToolCallPart, result: ToolResultPart): string {
@@ -59,11 +60,11 @@ export function formatToolResult(context: SessionContext, toolCall: ToolCallPart
   if (formatter) {
     return formatter(context, toolCall, result);
   }
-  
+
   // Fallback for unknown tools
   const output = result.output;
   let outputText = '';
-  
+
   if (output.type === 'text') {
     outputText = output.value || '';
   } else if (output.type === 'json') {
@@ -71,10 +72,10 @@ export function formatToolResult(context: SessionContext, toolCall: ToolCallPart
   } else {
     outputText = JSON.stringify(output);
   }
-  
+
   if (outputText.length > 100) {
     outputText = outputText.substring(0, 100) + '...';
   }
-  
+
   return `🔧 ${toolCall.toolName}: ${outputText}`;
 }

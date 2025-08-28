@@ -8,12 +8,12 @@
     "chat": "bun run index.ts --chat --yolo --mcp-config tests/mcp.sample.json --system-prompt \"You are an interactive CLI tool that helps users with software engineering tasks. Use the tools available to you to assist the user\"",
     "run": "bun run index.ts --run --yolo --mcp-config tests/mcp.sample.json --system-prompt \"You are a helpful AI assistant\"",
     "stream": "bun run index.ts --stream",
-    "chat:google": "bun run chat --profile google",
+    "chat:google": "bun run chat --profile gemini",
     "run:google": "bun run run --profile google",
     "chat:groq": "bun run chat --profile groq-gpt",
     "run:groq": "bun run run --profile groq-gpt",
-    "chat:chutes": "bun run chat --profile chutes",
-    "run:chutes": "bun run run --profile chutes"
+    "chat:chutes": "bun run chat --profile chutes-qwen",
+    "run:chutes": "bun run run --profile chutes-qwen"
   },
   "devDependencies": {
     "@ai-sdk/anthropic": "^2.0.6",

@@ -4,7 +4,9 @@ import { getAnsiColor, theme } from '../../theme';
 import type { ToolCallPart } from 'ai';
 
 export const formatBashInitial: InitialFormatterFunction = (context, toolCall: ToolCallPart) => {
-  const toolInput = (toolCall as any).args
+  // we do this because in toolCall coming as part of StreamResult.toolCalls, we get args.
+  // but when using the fullStream, we get input.
+  const toolInput = toolCall.input ||(toolCall as any).args
   const toolColor = getAnsiColor(theme.toolName);
   const bold = '\x1b[1m';
   const reset = '\x1b[0m';
@@ -16,7 +18,7 @@ export const formatBashInitial: InitialFormatterFunction = (context, toolCall: T
 };
 
 export const formatBashResult: ResultFormatterFunction = (context, toolCall, result) => {
-  const toolInput = (toolCall as any).args
+  const toolInput = toolCall.input ||(toolCall as any).args
   const command = toolInput.command;
   const description = toolInput.description;
   const toolColor = getAnsiColor(theme.toolName);

@@ -1,5 +1,5 @@
 import type { IoHandler, SessionContext } from "../types";
-import type { ModelMessage, ToolCallPart, ToolSet, ToolResultPart, StreamTextResult } from "ai";
+import type { ModelMessage, TextStreamPart, ToolCallPart, ToolSet, ToolResultPart, StreamTextResult } from "ai";
 import * as readline from "readline/promises";
 import { getAnsiColor, theme } from '../theme';
 import { terminal as term } from 'terminal-kit';
@@ -31,6 +31,28 @@ export class UserIoHandler implements IoHandler {
   // Session context for formatter functions
   private sessionContext: SessionContext | null = null;
 
+  // Streaming state (minimal addition to existing functionality)
+  private isStreamingText: boolean = false;
+  private streamingToolCalls: Map<string, ToolCallPart> = new Map();
+
+  // Unified block rendering state
+  private currentTurnState: {
+    reasoningIds: string[];
+    textPartIds: string[];
+    toolUseIds: string[];
+    reasoningItems: Record<string, string>;
+    textParts: Record<string, string>;
+    toolUseItems: Record<string, { call: ToolCallPart; result?: any }>;
+  } = {
+    reasoningIds: [],
+    textPartIds: [],
+    toolUseIds: [],
+    reasoningItems: {},
+    textParts: {},
+    toolUseItems: {}
+  };
+  private reasoningComplete: boolean = false;
+
   constructor() {
     this.rl = readline.createInterface({
       input: process.stdin,
@@ -43,12 +65,15 @@ export class UserIoHandler implements IoHandler {
       console.log('\nGoodbye!');
       process.exit(0);
     });
+
+    // Ensure clean terminal state on initialization
+    this.resetTerminalState();
   }
 
   intro(context: SessionContext): void {
     // Store session context for formatter functions
     this.sessionContext = context;
-    
+
     // Skip intro for stream mode (it handles its own output)
     if (context.sessionType === 'stream') {
       return;
@@ -122,19 +147,19 @@ export class UserIoHandler implements IoHandler {
 
   handleError(error: any): void {
     const errorMessage = error.message || "An unknown error occurred";
-    this.handleOutput(`\nError generating response: ${errorMessage}\n`);
+    console.log(`\nError generating response: ${errorMessage}\n`, error.stack);
   }
 
   handleInterruption(): void {
     // Clear the current line and show the static dots with themed interruption message
-    process.stdout.write('\r\x1b[K'); // Clear current line
-    process.stdout.write('🤖 '); // Robot emoji
+    term.eraseLine();
+    term('🤖 '); // Robot emoji
     applyColor.assistantLabel('Assistant:'); // Colored label
-    process.stdout.write(' ∙∙∙\n'); // Static dots
+    term(' ∙∙∙\n'); // Static dots
     applyColor.userInterrupted('User interrupted');
-    process.stdout.write('\n');
+    term('\n');
     // Add explicit newline to help terminal state after aborted turn
-    process.stdout.write('\n');
+    term('\n');
   }
 
   handleTurnStart(abortController?: AbortController): void {
@@ -142,20 +167,25 @@ export class UserIoHandler implements IoHandler {
     if (abortController) {
       this.abortController = abortController;
     }
-    
-    process.stdout.write('\n');
+
+    // Reset streaming state for new turn
+    this.resetStreamingState();
+
+    term('\n\n');
+
+    // Save cursor position at the beginning of the new line
+    term.saveCursor();
     // Write spinner first (3 dots)
-    process.stdout.write('∙∙∙');
-    process.stdout.write(' ');
+    term('∙∙∙ ');
     applyColor.assistantLabel('Assistant:');
-    process.stdout.write(' ');
+    term(' ');
     // Start spinner animation after initial display
     this.startSpinner();
-    
+
     // Enable ESC detection automatically
     this.enableEscapeDetection();
   }
-  
+
   handleTurnEnd(): void {
     // Clean up ESC detection and abort controller
     this.disableEscapeDetection();
@@ -209,12 +239,12 @@ export class UserIoHandler implements IoHandler {
 
     process.stdin.on('data', this.escKeyListener);
   }
-  
+
   private onEscapePressed(): void {
     // Handle our own UI state
     this.stopSpinner();
     this.handleInterruption();
-    
+
     // Signal abort to the turn execution
     if (this.abortController) {
       this.abortController.abort('User pressed ESC');
@@ -262,6 +292,9 @@ export class UserIoHandler implements IoHandler {
 
     // Stop spinner if still running
     this.stopSpinner();
+
+    // Reset terminal state to prevent issues in next session
+    this.resetTerminalState();
   }
 
   private startSpinner(): void {
@@ -271,50 +304,32 @@ export class UserIoHandler implements IoHandler {
     const render = () => {
       // Calculate cursor position: move to start of line and forward to spinner position
       // The spinner is at the beginning of the line before "Assistant:"
-      process.stdout.write('\r'); // Move to start of line
+      term.column(1); // Move to start of line
 
-      // Use the stateless renderSpinnerFrame function
-      renderSpinnerFrame(this.spinnerStartTime, interval);
+      // Render spinner frame using terminal-kit (inline implementation)
+      const elapsed = Date.now() - this.spinnerStartTime;
+      const frame = Math.floor(elapsed / interval) % 8;
 
-      // Move cursor forward past spinner and space to Assistant label position
-      process.stdout.write(' ');
-      applyColor.assistantLabel('Assistant:');
-      process.stdout.write(' ');
-    };
-    this.spinnerInterval = setInterval(render, interval);
-  }
-
-  private async streamOutput(textStream: AsyncIterable<string>): Promise<void> {
-    if (!textStream) return;
-    let isFirstChunk = true;
-
-    try {
-      for await (const chunk of textStream) {
-        // On first chunk, replace spinner with robot emoji
-        if (isFirstChunk) {
-          this.stopSpinner();
-          // Clear current line and rewrite with robot emoji
-          process.stdout.write('\r\x1b[K'); // Clear current line
-          process.stdout.write('🤖 '); // Write robot emoji (no newline)
-          applyColor.assistantLabel('Assistant:'); // Write colored label
-          process.stdout.write(' '); // Space after label
-          isFirstChunk = false;
-        }
-
-        process.stdout.write(chunk);
+      if (frame === 0 || frame === 6 || frame === 7) {
+        term("∙∙∙");
+      } else if (frame === 1 || frame === 5) {
+        applyColor.spinnerColor1("●");
+        term("∙∙");
+      } else if (frame === 2 || frame === 4) {
+        term("∙");
+        applyColor.spinnerColor2("●");
+        term("∙");
+      } else if (frame === 3) {
+        term("∙∙");
+        applyColor.spinnerColor3("●");
       }
 
-      // Add newline after streaming is complete
-      console.log('');
-      this.currentStreamingLine = null;
-
-      // Ensure spinner is always stopped after streaming
-      this.stopSpinner();
-
-    } catch (error) {
-      console.error('Error during streaming:', error);
-      this.stopSpinner(); // Ensure spinner is stopped on error
-    }
+      // Move cursor forward past spinner and space to Assistant label position
+      term(' ');
+      applyColor.assistantLabel('Assistant:');
+      term(' ');
+    };
+    this.spinnerInterval = setInterval(render, interval);
   }
 
   handleOutput(message: any | ModelMessage[]): void {
@@ -418,6 +433,11 @@ export class UserIoHandler implements IoHandler {
 
   // Show initial tool calls with spinners
   public displayToolCalls(toolCalls: ToolCallPart[]): void {
+    // If we already have streaming tool calls, don't duplicate the display
+    if (this.streamingToolCalls.size > 0) {
+      return; // Streaming system is already handling tool display
+    }
+
     this.activeToolCalls = toolCalls;
     this.toolCallResults.clear();
     this.toolCallsStarted = true;
@@ -428,15 +448,21 @@ export class UserIoHandler implements IoHandler {
 
   // Update when tool result comes in
   private updateToolCallResult(toolResult: ToolResultPart): void {
+    // If this tool is being handled by streaming, delegate to streaming handler
+    if (this.streamingToolCalls.has(toolResult.toolCallId)) {
+      this.handleToolResultStream(toolResult);
+      return;
+    }
+
     this.toolCallResults.set(toolResult.toolCallId, toolResult);
 
     // Re-render entire block
     if (this.toolCallsStarted) {
       // Move cursor up to start of tool calls block
       const linesToMoveUp = this.activeToolCalls.length + 1; // +1 for the newline after the block
-      process.stdout.write(`\x1b[${linesToMoveUp}A`);
+      term.up(linesToMoveUp);
       // Clear everything from cursor down
-      process.stdout.write('\x1b[0J');
+      term.eraseDisplayBelow();
       // Re-render with updated results
       this.renderToolCallsBlock();
 
@@ -456,21 +482,21 @@ export class UserIoHandler implements IoHandler {
 
       if (i > 0) {
         // Move to next line for subsequent tools
-        console.log('');
+        term('\n');
       }
 
       if (result) {
         // Show completed tool with multi-line result
-        process.stdout.write(formatToolResult(this.sessionContext!, toolCall, result));
+        term(formatToolResult(this.sessionContext!, toolCall, result));
       } else {
         // Show spinner with input preview
-        process.stdout.write(formatToolInitial(this.sessionContext!, toolCall));
+        term(formatToolInitial(this.sessionContext!, toolCall));
       }
     }
 
     // Add final newline after all tools
     if (this.activeToolCalls.length > 0) {
-      console.log('');
+      term('\n');
     }
   }
 
@@ -478,58 +504,177 @@ export class UserIoHandler implements IoHandler {
    * Handle a complete turn result from streamText
    */
   async handleStreamResult(turnResult: StreamTextResult<ToolSet, never>): Promise<void> {
-    // Handle streaming FIRST if we support it
-    let streamingUsed = false;
-    let finalText = '';
-    if (this.streamOutput && turnResult.textStream) {
-      await this.streamOutput(turnResult.textStream);
-      streamingUsed = true;
-      // Get final text after streaming is complete
-      finalText = await turnResult.text;
-    } else {
-      // No streaming support, get final text directly
-      finalText = await turnResult.text;
-      if (finalText && finalText.trim()) {
-        await this.handleOutput({ role: 'assistant', content: finalText });
+    term.saveCursor();
+    for await (const part of turnResult.fullStream) {
+      this.handleStreamPart(part);
+    }
+    term.saveCursor();
+  }
+
+  /**
+   * Handle streaming parts for real-time display
+   * Works with existing UserIoHandler rendering
+   */
+  handleStreamPart(part: TextStreamPart<ToolSet>): void {
+    switch (part.type) {
+      case 'reasoning-start':
+        this.handleReasoningStart(part);
+        break;
+      case 'reasoning-delta':
+        this.handleReasoningDelta(part);
+        break;
+      case 'reasoning-end':
+        this.handleReasoningEnd(part);
+        break;
+      case 'text-start':
+        this.handleTextStart(part);
+        break;
+      case 'text-delta':
+        this.handleTextDelta(part);
+        break;
+      case 'text-end':
+        this.handleTextEnd(part);
+        break;
+      case 'tool-call':
+        this.handleToolCallStream(part);
+        break;
+      case 'tool-result':
+        this.handleToolResultStream(part);
+        break;
+      case 'finish-step':
+        // Save cursor before we print the first tool call, as user requested
+        break;
+      case 'finish':
+        // Stream is complete
+        break;
+    }
+
+    this.renderUnifiedBlock();
+  }
+
+  private handleReasoningStart(part: TextStreamPart<ToolSet>): void {
+    // this.stopSpinner();
+    // Generate a unique ID for this reasoning block
+    const partId = (part as any).id;
+    this.currentTurnState.reasoningIds.push(partId);
+    this.currentTurnState.reasoningItems[partId] = '';
+  }
+
+  private handleReasoningDelta(part: TextStreamPart<ToolSet>): void {
+    // Find the last reasoning ID and append text to it
+    const partId = (part as any).id;
+    this.currentTurnState.reasoningItems[partId] += (part as any).text;
+  }
+
+  private handleReasoningEnd(part: TextStreamPart<ToolSet>): void {
+    // Mark reasoning as complete
+    this.reasoningComplete = true;
+  }
+
+  private handleTextStart(part: TextStreamPart<ToolSet>): void {
+    // this.stopSpinner();
+    const partId = (part as any).id;
+    this.currentTurnState.textPartIds.push(partId);
+    this.currentTurnState.textParts[partId] = '';
+  }
+
+  private handleTextDelta(part: TextStreamPart<ToolSet>): void {
+    // Find the last text ID and append text to it
+    const partId = (part as any).id;
+    this.currentTurnState.textParts[partId] += (part as any).text;
+  }
+
+  private handleTextEnd(part: TextStreamPart<ToolSet>): void {
+    // Text is complete
+  }
+
+  private handleToolCallStream(part: ToolCallPart): void {
+    // Add tool to unified state tracking
+    this.currentTurnState.toolUseIds.push(part.toolCallId);
+    this.currentTurnState.toolUseItems[part.toolCallId] = { call: part };
+  }
+
+  private handleToolResultStream(part: TextStreamPart<ToolSet>): void {
+    // Update the tool result in unified state
+    if (this.currentTurnState.toolUseItems[part.toolCallId]) {
+      this.currentTurnState.toolUseItems[part.toolCallId].result = part;
+    }
+  }
+
+  private resetStreamingState(): void {
+    this.isStreamingText = false;
+    this.streamingToolCalls.clear();
+    this.currentTurnState = {
+      reasoningIds: [],
+      textPartIds: [],
+      toolUseIds: [],
+      reasoningItems: {},
+      textParts: {},
+      toolUseItems: {}
+    };
+    this.reasoningComplete = false;
+  }
+
+  private resetTerminalState(): void {
+    // Reset cursor state - clear any saved cursor position
+    // This prevents issues when terminal has a saved cursor from previous session
+    term.defaultColor();
+
+    // Force cursor to a known position to clear any saved state
+    // This ensures we don't have stale cursor positions from previous sessions
+    term.column(1);
+
+    this.reasoningComplete = false;
+  }
+
+  private renderUnifiedBlock(): void {
+    const { reasoningIds, textPartIds, toolUseIds, reasoningItems, textParts, toolUseItems } = this.currentTurnState;
+
+    // Restore cursor to the saved position and clear everything from there
+    term.restoreCursor();
+    term.eraseLine();
+    term.column(1)
+    term.eraseDisplayBelow();
+
+    // Add reasoning if present and still active
+    if (reasoningIds.length > 0) {
+      const allReasoning = reasoningIds.map(id => reasoningItems[id] || '').join('');
+      if (allReasoning) {
+        term.column(1)
+        term('\n💭 ');
+        applyColor.reasoning(` ${allReasoning}`);
+        term('\n\n');
       }
     }
 
-    const [toolCalls, toolResults] = await Promise.all([
-      turnResult.toolCalls,
-      turnResult.toolResults,
-    ]);
-
-    // Display tool calls if any
-    if (toolCalls && toolCalls.length > 0 && 'displayToolCalls' in this) {
-      // Convert StreamTextResult toolCalls to ToolCallPart format
-      const toolCallParts = toolCalls.map(call => ({
-        type: 'tool-call' as const,
-        toolCallId: call.toolCallId,
-        toolName: call.toolName,
-        args: call.input
-      }));
-      this.displayToolCalls(toolCallParts);
+    // Add text if present
+    if (textPartIds.length > 0) {
+      for (const id in textPartIds) {
+        term.column(1)
+        let textPart = textParts[id]
+        if (!textPart) continue;
+        term('\n🤖 ');
+        applyColor.assistantLabel('Assistant:');
+        term(` ${textPart}\n`);
+      }
     }
 
-    // Display tool results if any
-    if (toolResults && toolResults.length > 0) {
-      // Convert StreamTextResult toolResults to ToolResultPart format
-      const toolResultParts = toolResults.map(result => ({
-        type: 'tool-result' as const,
-        toolCallId: result.toolCallId,
-        toolName: result.toolName,
-        output: {
-          type: 'text' as const,
-          value: JSON.stringify(result.output)
-        }
-      }));
+    // Add tools
+    toolUseIds.forEach((toolId, index) => {
+      const toolItem = toolUseItems[toolId];
+      if (!toolItem) return;
+      term('\n\n')
+      term.column(1)
 
-      // Create tool messages for publishOutput
-      const toolMessages = toolResultParts.map(result => ({
-        role: 'tool' as const,
-        content: [result]
-      }));
-      await this.handleOutput(toolMessages);
-    }
+      if (toolItem.result) {
+        // Show completed tool
+        const resultOutput = formatToolResult(this.sessionContext!, toolItem.call, toolItem.result);
+        term(resultOutput);
+      } else {
+        // Show in-progress tool
+        const initialOutput = formatToolInitial(this.sessionContext!, toolItem.call);
+        term(initialOutput);
+      }
+    });
   }
 }

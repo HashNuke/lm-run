@@ -14,7 +14,8 @@ import type {
   TextEndPart,
   ToolCallPart,
   ToolResultPart,
-  FinishStepPart
+  FinishStepPart,
+  FinishPart
 } from '../types/stream-parts';
 
 /**

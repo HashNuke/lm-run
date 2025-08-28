@@ -1,11 +1,11 @@
 import { extractToolOutput, truncateWithCount, hasError } from './utils.js';
 import type { InitialFormatterFunction, ResultFormatterFunction } from '../types.js';
 
-export const formatGlobInitial: InitialFormatterFunction = (toolCall) => {
+export const formatGlobInitial: InitialFormatterFunction = (context, toolCall) => {
   return `⠋ Glob: ${toolCall.args.pattern}`;
 };
 
-export const formatGlobResult: ResultFormatterFunction = (toolCall, result) => {
+export const formatGlobResult: ResultFormatterFunction = (context, toolCall, result) => {
   const pattern = toolCall.args.pattern;
   const output = extractToolOutput(result);
   

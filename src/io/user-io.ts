@@ -28,6 +28,9 @@ export class UserIoHandler implements IoHandler {
   private toolCallResults: Map<string, ToolResultPart> = new Map();
   private toolCallsStarted: boolean = false;
 
+  // Session context for formatter functions
+  private sessionContext: SessionContext | null = null;
+
   constructor() {
     this.rl = readline.createInterface({
       input: process.stdin,
@@ -43,6 +46,9 @@ export class UserIoHandler implements IoHandler {
   }
 
   intro(context: SessionContext): void {
+    // Store session context for formatter functions
+    this.sessionContext = context;
+    
     // Skip intro for stream mode (it handles its own output)
     if (context.sessionType === 'stream') {
       return;
@@ -455,10 +461,10 @@ export class UserIoHandler implements IoHandler {
 
       if (result) {
         // Show completed tool with multi-line result
-        process.stdout.write(formatToolResult(toolCall, result));
+        process.stdout.write(formatToolResult(this.sessionContext!, toolCall, result));
       } else {
         // Show spinner with input preview
-        process.stdout.write(formatToolInitial(toolCall));
+        process.stdout.write(formatToolInitial(this.sessionContext!, toolCall));
       }
     }
 

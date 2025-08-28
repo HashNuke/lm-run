@@ -3,7 +3,7 @@ import type { InitialFormatterFunction, ResultFormatterFunction } from './types'
 import { getAnsiColor, theme } from '../../theme';
 import type { ToolCallPart } from 'ai';
 
-export const formatBashInitial: InitialFormatterFunction = (toolCall: ToolCallPart) => {
+export const formatBashInitial: InitialFormatterFunction = (context, toolCall: ToolCallPart) => {
   const toolInput = (toolCall as any).args
   const toolColor = getAnsiColor(theme.toolName);
   const bold = '\x1b[1m';
@@ -15,7 +15,7 @@ export const formatBashInitial: InitialFormatterFunction = (toolCall: ToolCallPa
   return `⠋ ${bold}${toolColor}Bash: ${toolInput.command}${reset}`;
 };
 
-export const formatBashResult: ResultFormatterFunction = (toolCall, result) => {
+export const formatBashResult: ResultFormatterFunction = (context, toolCall, result) => {
   const toolInput = (toolCall as any).args
   const command = toolInput.command;
   const description = toolInput.description;

@@ -1,11 +1,11 @@
 import { extractToolOutput, truncateWithCount, hasError } from './utils.js';
 import type { InitialFormatterFunction, ResultFormatterFunction } from '../types.js';
 
-export const formatWebFetchInitial: InitialFormatterFunction = (toolCall) => {
+export const formatWebFetchInitial: InitialFormatterFunction = (context, toolCall) => {
   return `⠋ WebFetch: ${toolCall.args.url}`;
 };
 
-export const formatWebFetchResult: ResultFormatterFunction = (toolCall, result) => {
+export const formatWebFetchResult: ResultFormatterFunction = (context, toolCall, result) => {
   const url = toolCall.args.url;
   const output = extractToolOutput(result);
   

@@ -1,5 +1,6 @@
 import type { ToolCallPart, ToolResultPart } from 'ai';
 import type { InitialFormatterFunction, ResultFormatterFunction } from './types.js';
+import type { SessionContext } from '../../types';
 
 // Import all formatters
 import { formatBashInitial, formatBashResult } from './bash-formatter.js';
@@ -43,20 +44,20 @@ const resultFormatters: Record<string, ResultFormatterFunction> = {
   'WebFetch': formatWebFetchResult,
 };
 
-export function formatToolInitial(toolCall: ToolCallPart): string {
+export function formatToolInitial(context: SessionContext, toolCall: ToolCallPart): string {
   const formatter = initialFormatters[toolCall.toolName];
   if (formatter) {
-    return formatter(toolCall);
+    return formatter(context, toolCall);
   }
   
   // Fallback for unknown tools
   return `⠋ ${toolCall.toolName}: ${JSON.stringify(toolCall.args)}`;
 }
 
-export function formatToolResult(toolCall: ToolCallPart, result: ToolResultPart): string {
+export function formatToolResult(context: SessionContext, toolCall: ToolCallPart, result: ToolResultPart): string {
   const formatter = resultFormatters[toolCall.toolName];
   if (formatter) {
-    return formatter(toolCall, result);
+    return formatter(context, toolCall, result);
   }
   
   // Fallback for unknown tools

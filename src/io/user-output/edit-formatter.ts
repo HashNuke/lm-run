@@ -2,11 +2,11 @@ import { generateDiff, hasError, extractToolOutput } from './utils.js';
 import type { InitialFormatterFunction, ResultFormatterFunction } from '../types.js';
 import { readFileSync } from 'fs';
 
-export const formatEditInitial: InitialFormatterFunction = (toolCall) => {
+export const formatEditInitial: InitialFormatterFunction = (context, toolCall) => {
   return `⠋ Edit: ${toolCall.args.file_path}`;
 };
 
-export const formatEditResult: ResultFormatterFunction = (toolCall, result) => {
+export const formatEditResult: ResultFormatterFunction = (context, toolCall, result) => {
   const filePath = toolCall.args.file_path;
   
   if (hasError(result)) {

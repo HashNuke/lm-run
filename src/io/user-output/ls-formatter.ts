@@ -1,11 +1,11 @@
 import { extractToolOutput, truncateWithCount, hasError } from './utils.js';
 import type { InitialFormatterFunction, ResultFormatterFunction } from '../types.js';
 
-export const formatLSInitial: InitialFormatterFunction = (toolCall) => {
+export const formatLSInitial: InitialFormatterFunction = (context, toolCall) => {
   return `⠋ LS: ${toolCall.args.path}`;
 };
 
-export const formatLSResult: ResultFormatterFunction = (toolCall, result) => {
+export const formatLSResult: ResultFormatterFunction = (context, toolCall, result) => {
   const path = toolCall.args.path;
   const output = extractToolOutput(result);
   

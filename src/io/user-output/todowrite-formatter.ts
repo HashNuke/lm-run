@@ -1,13 +1,36 @@
 import { extractToolOutput, hasError, htmlEntityToChar } from './utils.js';
 import type { InitialFormatterFunction, ResultFormatterFunction } from '../types.js';
+import type { SessionContext } from '../../types';
+import * as fs from 'fs';
+import * as path from 'path';
+import { globalConfigDir } from '../../config';
 
-export const formatTodoWriteInitial: InitialFormatterFunction = (toolCall) => {
-  const todos = toolCall.args.todos || [];
+function getTodoPath(context: SessionContext): string {
+  const todoDir = path.join(globalConfigDir(), 'todos');
+  return path.join(todoDir, `${context.id}.json`);
+}
+
+function readTodoFile(context: SessionContext): any[] {
+  try {
+    const todoPath = getTodoPath(context);
+    const data = fs.readFileSync(todoPath, 'utf-8');
+    return JSON.parse(data);
+  } catch {
+    return [];
+  }
+}
+
+export const formatTodoWriteInitial: InitialFormatterFunction = (context, toolCall) => {
+  // Try to read from session's todo file first, fallback to tool args
+  const sessionTodos = readTodoFile(context);
+  const todos = sessionTodos.length > 0 ? sessionTodos : (toolCall.args.todos || []);
   return `⠋ TodoWrite: ${todos.length} tasks`;
 };
 
-export const formatTodoWriteResult: ResultFormatterFunction = (toolCall, result) => {
-  const todos = toolCall.args.todos || [];
+export const formatTodoWriteResult: ResultFormatterFunction = (context, toolCall, result) => {
+  // Try to read from session's todo file first, fallback to tool args
+  const sessionTodos = readTodoFile(context);
+  const todos = sessionTodos.length > 0 ? sessionTodos : (toolCall.args.todos || []);
   
   if (hasError(result)) {
     const output = extractToolOutput(result);

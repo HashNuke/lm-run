@@ -1,11 +1,11 @@
 import { extractToolOutput, truncateWithCount, hasError } from './utils.js';
 import type { InitialFormatterFunction, ResultFormatterFunction } from '../types.js';
 
-export const formatBashOutputInitial: InitialFormatterFunction = (toolCall) => {
+export const formatBashOutputInitial: InitialFormatterFunction = (context, toolCall) => {
   return `⠋ BashOutput: ${toolCall.args.bash_id}`;
 };
 
-export const formatBashOutputResult: ResultFormatterFunction = (toolCall, result) => {
+export const formatBashOutputResult: ResultFormatterFunction = (context, toolCall, result) => {
   const bashId = toolCall.args.bash_id;
   const output = extractToolOutput(result);
   

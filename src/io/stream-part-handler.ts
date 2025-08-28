@@ -2,6 +2,7 @@ import { terminal as term } from 'terminal-kit';
 import { applyColor } from '../theme';
 import { formatToolInitial, formatToolResult } from './user-output/index.js';
 import { renderSpinnerFrame } from '../spinner';
+import type { SessionContext } from '../types';
 import type {
   StreamPart,
   StreamAccumulator,
@@ -23,8 +24,10 @@ import type {
 export class StreamPartHandler {
   private accumulator: StreamAccumulator;
   private renderStartTime: number;
+  private sessionContext: SessionContext;
 
-  constructor() {
+  constructor(sessionContext: SessionContext) {
+    this.sessionContext = sessionContext;
     this.accumulator = {
       reasoningIds: [],
       textPartIds: [],
@@ -266,11 +269,11 @@ export class StreamPartHandler {
         // Show completed tool result (replaces the pending call)
         const aiToolCall = this.convertToAIToolCall(toolCall);
         const aiToolResult = this.convertToAIToolResult(toolResult);
-        process.stdout.write(formatToolResult(aiToolCall, aiToolResult));
+        process.stdout.write(formatToolResult(this.sessionContext, aiToolCall, aiToolResult));
       } else if (toolCall && toolCall.type === 'tool-call') {
         // Show pending tool call (only if no result yet)
         const aiToolCall = this.convertToAIToolCall(toolCall);
-        process.stdout.write(formatToolInitial(aiToolCall));
+        process.stdout.write(formatToolInitial(this.sessionContext, aiToolCall));
       }
 
       // Add newline after each tool (pending or completed)

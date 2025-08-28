@@ -1,13 +1,13 @@
 import { extractToolOutput, truncateWithCount, hasError } from './utils.js';
 import type { InitialFormatterFunction, ResultFormatterFunction } from '../types.js';
 
-export const formatGrepInitial: InitialFormatterFunction = (toolCall) => {
+export const formatGrepInitial: InitialFormatterFunction = (context, toolCall) => {
   const pattern = toolCall.args.pattern;
   const path = toolCall.args.path || '.';
   return `⠋ Grep: ${pattern} in ${path}`;
 };
 
-export const formatGrepResult: ResultFormatterFunction = (toolCall, result) => {
+export const formatGrepResult: ResultFormatterFunction = (context, toolCall, result) => {
   const pattern = toolCall.args.pattern;
   const path = toolCall.args.path || '.';
   const output = extractToolOutput(result);

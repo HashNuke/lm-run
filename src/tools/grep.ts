@@ -6,8 +6,9 @@ import type { SessionContext } from '../types';
 
 const execAsync = promisify(exec);
 
-let schema = z.object({
-  pattern: z.string().describe("regex pattern to search"),
+const outputSchema = z.string().describe("Results for grep");
+let inputSchema = z.object({
+  pattern: z.string().describe("regex pattern to search. This"),
   path: z
     .string()
     .optional()
@@ -55,11 +56,13 @@ let schema = z.object({
     .describe("Enable multiline patterns (allows . to match newlines). Defaults to false"),
 })
 
-type GrepInput = z.output<typeof schema>;
+type OutputType = z.infer<typeof outputSchema>;
+type InputType = z.infer<typeof inputSchema>;
 
 export const Grep = (context: SessionContext) => tool({
   description: "Fast file search and file pattern matching tool",
-  inputSchema: schema,
+  inputSchema: inputSchema,
+  outputSchema: outputSchema,
   execute: async ({
     pattern,
     path = ".",
@@ -73,7 +76,7 @@ export const Grep = (context: SessionContext) => tool({
     type,
     head_limit,
     multiline = false,
-  }: GrepInput) => {
+  }: InputType): Promise<OutputType> => {
     try {
       let cmd = "rg";
 
@@ -111,9 +114,12 @@ export const Grep = (context: SessionContext) => tool({
       if (head_limit) cmd += ` | head -${head_limit}`;
 
       const { stdout } = await execAsync(cmd);
-      return { results: stdout || "No matches found" };
+      if (stdout.split("\n").length == 0) {
+        return "No matches found"
+      }
+      return stdout;
     } catch (error) {
-      return { results: "No matches found" };
+      return "No matches found (tool error)"
     }
   },
 });

@@ -6,20 +6,26 @@ import type { SessionContext } from '../types';
 
 const execAsync = promisify(exec);
 
+const outputSchema = z.string().describe("Results of ls command");
+const inputSchema = z.object({
+  path: z.string().describe('The absolute path to the directory to list (MUST be absolute; not relative path)'),
+  ignore: z.array(z.string()).optional().describe('List of glob patterns to ignore'),
+})
+
+type InputType = z.infer<typeof inputSchema>;
+type OutputType = z.infer<typeof outputSchema>;
+
 export const Ls = (context: SessionContext) => tool({
   description: 'Lists files and directories in a given path',
-  inputSchema: z.object({
-    path: z.string().describe('The absolute path to the directory to list (MUST be absolute; not relative path)'),
-    ignore: z.array(z.string()).optional().describe('List of glob patterns to ignore'),
-  }),
-  execute: async ({ path, ignore = [] }) => {
+  inputSchema: inputSchema,
+  execute: async ({ path, ignore = [] }: InputType): Promise<OutputType> => {
     try {
-      let cmd = `ls -la "${path}"`;
+      let cmd = `ls -1a "${path}"`;
 
       const { stdout } = await execAsync(cmd);
 
       if (ignore.length === 0) {
-        return { results: stdout };
+        return stdout;
       }
 
       // Filter out ignored patterns
@@ -40,9 +46,9 @@ export const Ls = (context: SessionContext) => tool({
         });
       });
 
-      return { results: filteredLines.join('\n') };
+      return filteredLines.join('\n');
     } catch (error) {
-      return { results: `Error listing directory: ${error}` };
+      return `Error listing files in directory: ${error}`;
     }
   },
 });

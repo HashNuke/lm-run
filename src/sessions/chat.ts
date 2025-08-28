@@ -7,15 +7,8 @@ import { setup } from "../setup";
 import { executeTurn } from "../turn";
 import { checkNextSpeaker } from '../next-speaker'
 import type { SessionConfig, SessionContext, IoHandler } from "../types";
-
-import {
-  initializeTranscript,
-  recordTranscriptInput,
-  recordTranscriptError,
-} from "../transcript";
 import { handleSlashCommand } from "../slash-commands";
 import { createInitMessages, callHandlers } from './utils';
-import { describeModelsConfig } from '../model-utils';
 
 async function startChat(config: SessionConfig): Promise<void> {
   // Set up model and tools - this returns the full SessionContext
@@ -89,7 +82,6 @@ async function runConversationLoop(
     // Add user message to conversation
     const userMessage: ModelMessage = { role: "user", content: userInput };
     messages.push(userMessage);
-    await recordTranscriptInput(context, userInput);
 
     // Log the user message
     logSessionMessage(context.id, userMessage);
@@ -194,7 +186,6 @@ async function runAiTurns(
       // Real error occurred
       await callHandlers(context, handlers, 'handleError', error);
       logger.error("Error generating response", { error: error.message, turn: turnCount });
-      await recordTranscriptError(context, error);
 
       // Remove failed user message
       messages.pop();

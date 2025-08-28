@@ -6,11 +6,6 @@ import { executeTurn } from "../turn";
 import { checkNextSpeaker } from '../next-speaker'
 import type { SessionConfig, SessionContext } from "../types";
 import { toolRegistry } from "../tools/index.js";
-import {
-  recordTranscriptInput,
-  recordTranscriptOutput,
-  recordTranscriptError,
-} from "../transcript";
 import { handleSlashCommand } from "../slash-commands";
 import { createInitMessages } from './utils';
 import { describeModelsConfig } from '../model-utils';
@@ -64,7 +59,6 @@ async function startStream(config: SessionConfig): Promise<void> {
         continue;
       }
 
-      await recordTranscriptInput(context, input);
       // Add user message to conversation
       const userMessage = { role: "user", content: input } as ModelMessage;
       messages.push(userMessage);
@@ -135,7 +129,6 @@ async function startStream(config: SessionConfig): Promise<void> {
             outputHandlers.map(handler => handler.handleError(error))
           );
           logger.error("Error generating response", { error: error.message, turn: turnCount });
-          await recordTranscriptError(context, error);
           messages.pop(); // Remove user message on error
           break;
         }

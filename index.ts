@@ -139,7 +139,7 @@ async function main() {
   // Create models configuration
   let models;
   let providerConfig: string | undefined;
-  
+
   if (model) {
     // Single model override - use for all modes
     if (yamlConfig) {
@@ -168,6 +168,7 @@ async function main() {
         providerConfig = generateProviderConfigJson(models, yamlConfig);
       } catch (error: any) {
         console.error("Error:", error.message);
+        console.log("Stacktrace:", error.stack);
         process.exit(1);
       }
     }
@@ -270,5 +271,6 @@ process.on("SIGINT", () => {
 
 main().catch((error) => {
   console.error("Error:", error);
+  console.log("Stacktrace:", error.stack);
   process.exit(1);
 });

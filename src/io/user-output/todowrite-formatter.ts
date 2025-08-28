@@ -1,9 +1,12 @@
-import { extractToolOutput, hasError, htmlEntityToChar } from './utils.js';
-import type { InitialFormatterFunction, ResultFormatterFunction } from '../types.js';
-import type { SessionContext } from '../../types';
+import type { ToolCallPart } from 'ai';
 import * as fs from 'fs';
 import * as path from 'path';
+import { extractToolOutput, hasError } from './utils';
+import type { InitialFormatterFunction, ResultFormatterFunction } from './types';
+import type { SessionContext } from '../../types';
 import { globalConfigDir } from '../../config';
+import { TodoItem } from '../../tools/todowrite.js';
+import { z } from "zod";
 
 function getTodoPath(context: SessionContext): string {
   const todoDir = path.join(globalConfigDir(), 'todos');
@@ -20,29 +23,25 @@ function readTodoFile(context: SessionContext): any[] {
   }
 }
 
-export const formatTodoWriteInitial: InitialFormatterFunction = (context, toolCall) => {
+export const formatTodoWriteInitial: InitialFormatterFunction = (context: SessionContext, toolCall: ToolCallPart) => {
   // Try to read from session's todo file first, fallback to tool args
   const sessionTodos = readTodoFile(context);
-  const todos = sessionTodos.length > 0 ? sessionTodos : (toolCall.args.todos || []);
+  const toolInput = (toolCall as any).args
+  const todos = sessionTodos.length > 0 ? sessionTodos : (toolInput.todos || []);
   return `⠋ TodoWrite: ${todos.length} tasks`;
 };
 
 export const formatTodoWriteResult: ResultFormatterFunction = (context, toolCall, result) => {
-  // Try to read from session's todo file first, fallback to tool args
-  const sessionTodos = readTodoFile(context);
-  const todos = sessionTodos.length > 0 ? sessionTodos : (toolCall.args.todos || []);
-  
+  const toolInput = (toolCall as any).args
+  const todos = toolInput.todos as z.infer<typeof TodoItem>[];
+
   if (hasError(result)) {
     const output = extractToolOutput(result);
     return `🔧 TodoWrite: ${todos.length} tasks\n    ❌ ${output}`;
   }
-  
-  const completed = todos.filter(t => t.status === 'completed').length;
-  const inProgress = todos.filter(t => t.status === 'in_progress').length;
-  const pending = todos.filter(t => t.status === 'pending').length;
-  
+
   let result_text = `🔧 TodoWrite: ${todos.length} tasks\n`;
-  
+
   for (const todo of todos) {
     let statusSymbol = '☐';
     if (todo.status === 'in_progress') {
@@ -50,9 +49,9 @@ export const formatTodoWriteResult: ResultFormatterFunction = (context, toolCall
     } else if (todo.status === 'completed') {
       statusSymbol = '☑';
     }
-    
+
     result_text += `    ${statusSymbol} ${todo.content}\n`;
   }
-  
+
   return result_text.trim();
 };

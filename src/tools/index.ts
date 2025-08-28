@@ -4,18 +4,18 @@
  */
 
 // Import all the AI SDK tools
-import { Read } from './read.js';
-import { Write } from './write.js';
-import { Bash, BashOutput, KillBash } from './bash.js';
-import { Grep } from './grep.js';
-import { Glob } from './glob.js';
-import { Ls } from './ls.js';
-import { Edit } from './edit.js';
-import { WebFetch } from './webfetch.js';
-import { TodoWrite } from './todowrite.js';
+import { Read } from './read';
+import { Write } from './write';
+import { Bash, BashOutput, KillBash } from './bash';
+import { Grep } from './grep';
+import { Glob } from './glob';
+import { Ls } from './ls';
+import { Edit } from './edit';
+import { WebFetch } from './webfetch';
+import { TodoWrite } from './todowrite';
 
 // Import the registry at module level
-import { ToolRegistry } from './registry.js';
+import { ToolRegistry } from './registry';
 
 // Global tool registry instance
 export const toolRegistry = new ToolRegistry();
@@ -47,4 +47,3 @@ export function initializeToolFactories(): void {
 export function initializeTools(): void {
   initializeToolFactories();
 }
-

@@ -3,14 +3,22 @@ import { z } from 'zod';
 import { readFileSync } from 'fs';
 import type { SessionContext } from '../types';
 
+const inputSchema = z.object({
+  file_path: z.string().describe('The absolute path to the file to read'),
+  offset: z.number().optional().describe('The line number to start reading from. Only provide if the file is too large to read at once'),
+  limit: z.number().optional().describe('The number of lines to read. Only provide if the file is too large to read at once'),
+})
+
+const outputSchema = z.string().describe('The content of the file')
+
+type OutputType = z.infer<typeof outputSchema>;
+type InputType = z.infer<typeof inputSchema>;
+
 export const Read = (context: SessionContext) => tool({
   description: 'Reads a file from the local filesystem',
-  inputSchema: z.object({
-    file_path: z.string().describe('The absolute path to the file to read'),
-    offset: z.number().optional().describe('The line number to start reading from. Only provide if the file is too large to read at once'),
-    limit: z.number().optional().describe('The number of lines to read. Only provide if the file is too large to read at once'),
-  }),
-  execute: async ({ file_path, offset, limit }) => {
+  inputSchema: inputSchema,
+  outputSchema: outputSchema,
+  execute: async ({ file_path, offset, limit }: InputType): Promise<OutputType> => {
     try {
       const content = readFileSync(file_path, 'utf-8');
       const lines = content.split('\n');
@@ -34,9 +42,9 @@ export const Read = (context: SessionContext) => tool({
         return `${lineNum.toString().padStart(5)}→${line}`;
       });
 
-      return { results: numberedLines.join('\n') };
+      return numberedLines.join('\n');
     } catch (error) {
-      return { results: `Error reading file: ${error}` };
+      return `Error reading file: ${error}`;
     }
   },
 });

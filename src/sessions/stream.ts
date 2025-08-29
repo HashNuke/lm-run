@@ -1,8 +1,10 @@
 import type { ModelMessage } from "ai";
-import { SessionFactory } from "../session";
+import { UserIoHandler } from "../io/user-io";
+import { LogHandler } from "../io/log-handler";
+import { TranscriptHandler } from "../io/transcript-handler";
 import { logger, logSessionMessage } from "../logger";
 import { setup } from "../setup";
-import { executeTurn } from "../turn";
+import { executeTurn } from "./turn";
 import { checkNextSpeaker } from '../next-speaker'
 import type { SessionConfig, SessionContext } from "../types";
 import { toolRegistry } from "../tools/index.js";
@@ -15,9 +17,14 @@ async function startStream(config: SessionConfig): Promise<void> {
   // Set up model and tools - this returns the full SessionContext
   const context = await setup(config);
 
-  const { inputHandler, outputHandlers } = SessionFactory.createSession(
-    context.sessionType, context.id
-  );
+  // Create handlers for stream mode
+  const handlers = [
+    new UserIoHandler(),
+    new LogHandler(context.id),
+    new TranscriptHandler(context.id)
+  ];
+  const inputHandler = handlers[0]; // UserIoHandler handles input
+  const outputHandlers = handlers; // All handlers handle output
 
   try {
 

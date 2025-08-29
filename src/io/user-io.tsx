@@ -5,9 +5,10 @@ import { getAnsiColor, theme } from '../theme';
 import { terminal as term } from 'terminal-kit';
 import { applyColor } from '../theme';
 import React from 'react';
-import { render, type Instance } from 'ink';
+import { render, Static, type Instance } from 'ink';
 import { Message } from './user-io/components/Message.js';
 import { MessageStore } from './user-io/message-store.js';
+import { StaticMessage } from './user-io/components/StaticMessage.js';
 
 /**
  * UserOutputHandler - Formatted output for interactive user
@@ -20,6 +21,7 @@ export class UserIoHandler implements IoHandler {
   private escKeyListener?: (data: Buffer) => void;
   private originalRawMode: boolean = false;
   private abortController: AbortController | null = null;
+  private disableInput: boolean = false;
 
   // Tool call state management
   // Session context for formatter functions
@@ -32,7 +34,8 @@ export class UserIoHandler implements IoHandler {
   private messageStore: MessageStore | null = null;
   private inkInstance: Instance | null = null;
 
-  constructor() {
+  constructor(options?: { disableInput?: boolean }) {
+    this.disableInput = options?.disableInput ?? false;
     this.rl = readline.createInterface({
       input: process.stdin,
       output: process.stdout,
@@ -168,7 +171,7 @@ export class UserIoHandler implements IoHandler {
     this.disableEscapeDetection();
     this.abortController = null;
 
-    // Clean up React rendering
+    // Clean up React rendering (static rendering is now handled in handleStreamResult)
     if (this.inkInstance) {
       this.inkInstance.unmount();
       this.inkInstance = null;
@@ -238,6 +241,10 @@ export class UserIoHandler implements IoHandler {
   }
 
   async readInput(): Promise<string | null> {
+    if (this.disableInput) {
+      return null; // No user input in run-once mode
+    }
+
     try {
       // Create colored prompt using theme colors
       const promptColor = getAnsiColor(theme.promptSymbol);
@@ -288,6 +295,26 @@ export class UserIoHandler implements IoHandler {
   async handleStreamResult(turnResult: StreamTextResult<ToolSet, never>): Promise<void> {
     for await (const part of turnResult.fullStream) {
       this.handleStreamPart(part);
+    }
+
+    // After streaming is complete, use the messageStore data (which has all the real data)
+    if (this.messageStore) {
+      const [toolCalls, toolResults] = await Promise.all([
+        turnResult.toolCalls,
+        turnResult.toolResults
+      ]);
+
+      for (const toolResult of toolResults) {
+        this.messageStore.updateToolResult(toolResult.toolCallId, {
+          type: toolResult.type,
+          toolCallId: toolResult.toolCallId,
+          toolName: toolResult.toolName,
+          output: toolResult.output
+        });
+      }
+
+      const currentState = this.messageStore.getState();
+      this.renderAsStatic(currentState);
     }
   }
 
@@ -386,6 +413,14 @@ export class UserIoHandler implements IoHandler {
     if (this.messageStore) {
       this.messageStore.reset();
     }
+  }
+
+
+  private renderAsStatic(messageState: any): void {
+    const staticInstance = render(
+      <StaticMessage messageState={messageState} />
+    );
+    staticInstance.unmount();
   }
 
   private resetTerminalState(): void {

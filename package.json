@@ -9,7 +9,7 @@
     "run": "bun run index.ts --run --yolo --mcp-config tests/mcp.sample.json --system-prompt \"You are a helpful AI assistant\"",
     "stream": "bun run index.ts --stream",
     "chat:google": "bun run chat --profile gemini",
-    "run:google": "bun run run --profile google",
+    "run:google": "bun run run --profile gemini",
     "chat:groq": "bun run chat --profile groq-gpt",
     "run:groq": "bun run run --profile groq-gpt",
     "chat:chutes": "bun run chat --profile chutes-qwen",

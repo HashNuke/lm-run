@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'bun:test';
-import { extractToolCallsAndResults, type ToolCallsAndResults } from '../src/turn';
+import { extractToolCallsAndResults, type ToolCallsAndResults } from '../src/sessions/turn';
 
 describe('extractToolCallsAndResults', () => {
   test('extracts tool calls and results from steps', () => {

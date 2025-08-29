@@ -6,20 +6,19 @@ import { TodoWrite, Bash, SimpleToolOutput } from './toolcalls/index.js';
 interface ToolCallProps {
   toolCall: ToolCallPart;
   result?: ToolResultPart;
-  context: SessionContext;
 }
 
-export const ToolCall: React.FC<ToolCallProps> = ({ toolCall, result, context }) => {
+export const ToolCall: React.FC<ToolCallProps> = ({ toolCall, result }) => {
   // Dispatch to dedicated formatter components
   switch (toolCall.toolName) {
     case 'TodoWrite':
-      return <TodoWrite toolCall={toolCall} result={result} context={context} />;
-      
+      return <TodoWrite toolCall={toolCall} result={result} />;
+
     case 'Bash':
     case 'BashOutput':
-      return <Bash toolCall={toolCall} result={result} context={context} />;
-      
+      return <Bash toolCall={toolCall} result={result} />;
+
     default:
-      return <SimpleToolOutput toolCall={toolCall} result={result} context={context} />;
+      return <SimpleToolOutput toolCall={toolCall} result={result} />;
   }
 };

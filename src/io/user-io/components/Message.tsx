@@ -42,7 +42,7 @@ export const Message: React.FC<MessageProps> = ({ store, context }) => {
     .join('');
 
   return (
-    <Box flexDirection="column" flexShrink={0} padding={1}>
+    <Box flexDirection="column" flexShrink={0} paddingLeft={1} paddingTop={1} paddingRight={1}>
       {/* Initial spinner before any content */}
       {spinnerVisible && (
         <Box>
@@ -89,7 +89,6 @@ export const Message: React.FC<MessageProps> = ({ store, context }) => {
                 <ToolCall
                   toolCall={toolItem.call}
                   result={toolItem.result}
-                  context={context}
                 />
               </Box>
             );

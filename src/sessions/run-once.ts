@@ -1,58 +1,50 @@
-import type { ModelMessage, LanguageModel } from "ai";
-import { SessionFactory } from "../session";
+import type { ModelMessage } from "ai";
+import { UserIoHandler } from "../io/user-io";
+import { LogHandler } from "../io/log-handler";
+import { TranscriptHandler } from "../io/transcript-handler";
 import { logger, logSessionMessage } from "../logger";
 import { setup } from "../setup";
-import { executeTurn } from "../turn";
-import type { SessionConfig, SessionContext } from "../types";
-import { createInitMessages } from './utils';
-import { describeModelsConfig } from '../model-utils';
+import { runAiTurns } from "./ai-turns";
+import type { SessionConfig, SessionContext, IoHandler } from "../types";
+import { createInitMessages, callHandlers } from './utils';
 
 async function runOnce(config: SessionConfig): Promise<void> {
   // Set up model and tools - this returns the full SessionContext
   const context = await setup(config);
 
-  const { ioHandlers } = SessionFactory.createSession(context.sessionType, context.id);
+  // Create handlers for run-once mode (no user input)
+  const handlers: IoHandler[] = [
+    new UserIoHandler({ disableInput: true }),
+    new LogHandler(context.id),
+    new TranscriptHandler(context.id)
+  ];
 
   try {
+    // Show introduction to user
+    await callHandlers(context, handlers, 'intro', context);
 
-    // Initialize all handlers
-    await Promise.all(
-      ioHandlers.map(handler => handler.intro && handler.intro(context))
-    );
-
+    // Initialize conversation with system messages
     const messages = createInitMessages(context.config);
 
     if (!context.config.initialPrompt) {
       return;
     }
 
-    const userMessage = {
-      role: "user",
-      content: context.config.initialPrompt,
-    } as ModelMessage;
+    // Add user message to conversation
+    const userMessage: ModelMessage = { role: "user", content: context.config.initialPrompt };
     messages.push(userMessage);
 
     // Log the user message
-    logSessionMessage(context.id, 'user', userMessage);
+    logSessionMessage(context.id, userMessage);
 
-    logger.info("Executing run command", {
-      messages: messages,
-      mode: 'work'
-    });
+    logger.info("Executing run command", { mode: 'run' });
 
-    const abortController = new AbortController();
-    const turnResult = executeTurn(context, messages, abortController.signal);
+    // Execute AI turns (will handle all the formatting and tool execution)
+    await runAiTurns(context, handlers, messages);
 
-    // Let all ioHandlers process the turn result
-    await Promise.all(
-      ioHandlers.map(async (handler) => {
-        if (handler.handleStreamResult) {
-          await handler.handleStreamResult(turnResult);
-        }
-      })
-    );
   } finally {
-    ioHandlers.forEach(handler => handler.close && handler.close());
+    // Clean up when done
+    await callHandlers(context, handlers, 'close');
   }
 }
 

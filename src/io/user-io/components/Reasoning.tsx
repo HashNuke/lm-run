@@ -9,12 +9,16 @@ interface ReasoningProps {
 
 export const Reasoning: React.FC<ReasoningProps> = ({ text, isComplete }) => {
   if (!text) return null;
-  
+
   return (
-    <Box>
-      <Text>💭 </Text>
-      <Text color="#a8a29e">{text}</Text>
-      {!isComplete && <Spinner type="dots" />}
+    <Box columnGap={1} flexDirection='row'>
+      <Box>
+        <Text>💭</Text>
+      </Box>
+      <Box>
+        <Text color="#a8a29e">{text}</Text>
+        {!isComplete && <Spinner type="dots" />}
+      </Box>
     </Box>
   );
 };

@@ -56,7 +56,7 @@ export const SimpleToolOutput: React.FC<SimpleToolOutputProps> = ({ toolCall, re
       <Box flexDirection="column">
         <Box>
           <Text>{statusSymbol} </Text>
-          <Text bold color="#fb923c">{toolCall.toolName}:</Text>
+          <Text bold color="indigo">{toolCall.toolName}:</Text>
           <Text> {formatInputPreview()}</Text>
         </Box>
         <Box paddingLeft={4}>
@@ -87,9 +87,9 @@ export const SimpleToolOutput: React.FC<SimpleToolOutputProps> = ({ toolCall, re
   } else {
     // Tool in progress
     return (
-      <Box>
-        <Spinner type="tool" />
+      <Box columnGap={1} flexDirection='row'>
         <Text> </Text>
+        <Spinner type="tool" />
         <Text bold color="#fb923c">{toolCall.toolName}:</Text>
         <Text> {formatInputPreview()}</Text>
       </Box>

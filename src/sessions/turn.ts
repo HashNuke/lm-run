@@ -1,9 +1,9 @@
 import { generateText, streamText, type StreamTextResult, type ToolSet, type ModelMessage } from "ai";
-import { toolRegistry } from "./tools/index.js";
-import type { SessionContext } from "./types";
-import { logger } from "./logger";
-import { checkNextSpeaker } from "./next-speaker";
-import { getModelsByMode } from "./models-by-mode";
+import { toolRegistry } from "../tools/index.js";
+import type { SessionContext } from "../types";
+import { logger } from "../logger";
+import { checkNextSpeaker } from "../next-speaker";
+import { getModelsByMode } from "../models-by-mode";
 
 export function executeTurn(
   context: SessionContext,

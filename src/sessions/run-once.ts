@@ -11,13 +11,13 @@ async function runOnce(config: SessionConfig): Promise<void> {
   // Set up model and tools - this returns the full SessionContext
   const context = await setup(config);
 
-  const { outputHandlers } = SessionFactory.createSession(context.sessionType, context.id);
+  const { ioHandlers } = SessionFactory.createSession(context.sessionType, context.id);
 
   try {
 
     // Initialize all handlers
     await Promise.all(
-      outputHandlers.map(handler => handler.intro(context))
+      ioHandlers.map(handler => handler.intro && handler.intro(context))
     );
 
     const messages = createInitMessages(context.config);
@@ -43,14 +43,16 @@ async function runOnce(config: SessionConfig): Promise<void> {
     const abortController = new AbortController();
     const turnResult = executeTurn(context, messages, abortController.signal);
 
-    // Let all output handlers process the turn result
+    // Let all ioHandlers process the turn result
     await Promise.all(
-      outputHandlers.map(async (handler) => {
-        await handler.handleStreamResult(turnResult);
+      ioHandlers.map(async (handler) => {
+        if (handler.handleStreamResult) {
+          await handler.handleStreamResult(turnResult);
+        }
       })
     );
   } finally {
-    outputHandlers.forEach(handler => handler.close());
+    ioHandlers.forEach(handler => handler.close && handler.close());
   }
 }
 

@@ -1,5 +1,6 @@
 import type { ModelMessage } from "ai";
 import { UserIoHandler } from "../io/user-io";
+import { ReactIoHandler } from "../io/react-io";
 import { LogHandler } from "../io/log-handler";
 import { TranscriptHandler } from "../io/transcript-handler";
 import { logger, logSessionMessage } from "../logger";

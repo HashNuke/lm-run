@@ -23,7 +23,7 @@ export function handleSlashCommand(input: string): SlashCommandResult {
   }
 
   // Check for special commands
-  if (trimmed === 'lm-run:tools') {
+  if (trimmed === '/lm-run:tools') {
     const tools = toolRegistry.getAllTools();
     const toolNames = tools.map(t => t.name).sort();
 
@@ -35,7 +35,7 @@ export function handleSlashCommand(input: string): SlashCommandResult {
     };
   }
 
-  if (trimmed.startsWith('lm-run:tool ')) {
+  if (trimmed.startsWith('/lm-run:tool ')) {
     const toolName = trimmed.substring('lm-run:tool '.length).trim();
 
     if (!toolName) {

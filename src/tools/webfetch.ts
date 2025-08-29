@@ -1,6 +1,6 @@
 import { tool } from "ai";
 import { z } from "zod";
-import { generateObject } from "ai";
+import { generateObject, generateText } from "ai";
 import TurndownService from "turndown";
 import { getModelsByMode } from "../models-by-mode";
 import type { SessionContext } from "../types";
@@ -12,7 +12,7 @@ const outputSchema = z
   .describe("Relevant information extracted from the content");
 const inputSchema = z.object({
   url: z.string().describe("URL to fetch content from"),
-  prompt: z.string().describe("Prompt to run on the fetched content"),
+  prompt: z.string().optional().describe("Prompt to run on the fetched content. If not provided, will infer task from URL"),
   description: z
     .string()
     .optional()
@@ -46,20 +46,39 @@ export const WebFetch = (context: SessionContext) =>
         // Convert HTML to markdown
         const markdown = turndown.turndown(html);
 
-        // Use AI SDK to process the content
         const model = getModelsByMode().lite;
 
-        const result = await generateObject({
+        // If no prompt provided, infer the task from the URL
+        let finalPrompt = prompt;
+        if (!prompt) {
+          const taskInference = await generateObject({
+            model,
+            schema: z.object({
+              task_description: z.string().describe("What the user likely wants to do with this URL"),
+            }),
+            prompt: `Given this URL: ${url}
+            
+Infer what task the user likely wants to perform. Common tasks include:
+- Get latest posts/articles
+- Summarize content
+- Extract specific information
+- Get news headlines
+- Find documentation
+- Get product/service details
+
+Provide a clear, specific task description that would be appropriate for analyzing the content.`,
+          });
+          
+          finalPrompt = taskInference.object.task_description;
+        }
+
+        // Process the content with the final prompt
+        const result = await generateText({
           model,
-          schema: z.object({
-            content: z
-              .string()
-              .describe("Relevant information extracted from the content"),
-          }),
-          prompt: `${prompt}\n\nContent to analyze:\n${markdown}`,
+          prompt: `${finalPrompt}\n\nContent to analyze:\n${markdown}`,
         });
 
-        return result.object.content;
+        return result.text;
       } catch (error) {
         return `Error processing URL: ${error}`;
       }

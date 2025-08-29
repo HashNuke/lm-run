@@ -31,3 +31,7 @@ For tools defined in src/tools, the tool schemas should be Zod schemas. Not JSON
 
 - This is a reference for ai-sdk - https://ai-sdk.dev/llms.txt
 - Model Context Protocol - https://modelcontextprotocol.io/llms.txt - our program would be an mcp client because it would call or interact with other mcp servers.
+
+## Task Tool
+
+The `Task` tool allows you to run an independent AI session with a given prompt. It returns the final AI message as output.

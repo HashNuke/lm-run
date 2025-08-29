@@ -2,7 +2,6 @@ import React from 'react';
 import { Box, Text } from 'ink';
 import { Spinner } from '../Spinner.js';
 import type { ToolCallPart, ToolResultPart } from 'ai';
-import type { SessionContext } from '../../../../types.js';
 
 interface SimpleToolOutputProps {
   toolCall: ToolCallPart;
@@ -30,6 +29,8 @@ export const SimpleToolOutput: React.FC<SimpleToolOutputProps> = ({ toolCall, re
       return input.file_path;
     } else if (toolCall.toolName === 'KillBash') {
       return input.shell_id;
+    } else if ((toolCall as any).input.description) {
+      return (toolCall as any).input.description;
     }
     // Default fallback
     const str = JSON.stringify(input);
@@ -56,7 +57,7 @@ export const SimpleToolOutput: React.FC<SimpleToolOutputProps> = ({ toolCall, re
       <Box flexDirection="column">
         <Box>
           <Text>{statusSymbol} </Text>
-          <Text bold color="indigo">{toolCall.toolName}:</Text>
+          <Text bold color="#fb923c">{toolCall.toolName}:</Text>
           <Text> {formatInputPreview()}</Text>
         </Box>
         <Box paddingLeft={4}>
@@ -91,7 +92,7 @@ export const SimpleToolOutput: React.FC<SimpleToolOutputProps> = ({ toolCall, re
         <Text> </Text>
         <Spinner type="tool" />
         <Text bold color="#fb923c">{toolCall.toolName}:</Text>
-        <Text> {formatInputPreview()}</Text>
+        <Text>{formatInputPreview()}</Text>
       </Box>
     );
   }

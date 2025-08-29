@@ -21,7 +21,10 @@ const outputSchema = z.object({
     .describe(
       "The process ID of the command when it is a backgrounded commands.",
     ),
-  message: z.string().optional().describe("Message about the command execution."),
+  message: z
+    .string()
+    .optional()
+    .describe("Message about the command execution."),
 });
 
 const inputSchema = z.object({
@@ -53,7 +56,7 @@ const inputSchema = z.object({
     .describe(
       "Set to true to run this command in the background (default: false). Use BashOutput to read the output later for backgrounded commands.",
     ),
-})
+});
 
 type OutputType = z.infer<typeof outputSchema>;
 type InputType = z.infer<typeof inputSchema>;
@@ -69,7 +72,7 @@ export const Bash = (context: SessionContext) =>
         command,
         timeout = 120000,
         description,
-        run_in_background = false
+        run_in_background = false,
       }: InputType,
       toolCallOptions: ToolCallOptions,
     ): Promise<OutputType> => {
@@ -121,7 +124,7 @@ export const Bash = (context: SessionContext) =>
 
           return {
             bashId,
-            message: `Command started in background with bashID: ${command}`
+            message: `Command started in background with bashID: ${command}`,
           };
         } else {
           const maxTimeout = Math.min(timeout, 600000);
@@ -134,7 +137,7 @@ export const Bash = (context: SessionContext) =>
           return {
             stdout: stdout || "",
             stderr: stderr || "",
-            exitCode: 0
+            exitCode: 0,
           };
         }
       } catch (error: any) {
@@ -147,7 +150,7 @@ export const Bash = (context: SessionContext) =>
           return {
             stdout: error.stdout || "",
             stderr: error.stderr || error.message || "Command execution failed",
-            exitCode: error.code
+            exitCode: error.code,
           };
         }
       }
@@ -159,6 +162,10 @@ export const BashOutput = (context: SessionContext) =>
     description:
       "Retrieves output from a running or completed background bash shell",
     inputSchema: z.object({
+      description: z
+        .string()
+        .optional()
+        .describe("Description of the goal for this tool call in a few words"),
       bash_id: z
         .string()
         .describe("The ID of the background shell to retrieve output from"),

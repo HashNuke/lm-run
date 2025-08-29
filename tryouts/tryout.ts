@@ -51,13 +51,22 @@ async function sendMessageWithTools(userInput: string, mode: 'lite' | 'work' | '
         }
       });
 
+      console.log("🔍 Result object keys:", Object.keys(result));
+      console.log("🔍 textStream available:", !!result.textStream);
+
       // Consume the text stream and collect the full text
       const textStream = result.textStream;
       let fullText = '';
       
-      for await (const textPart of textStream) {
-        console.log(textPart);
-        fullText += textPart;
+      if (textStream) {
+        console.log("🌊 Starting stream...");
+        for await (const textPart of textStream) {
+          process.stdout.write(`\x1b[97m${textPart}\x1b[0m`); // White streaming text
+          fullText += textPart;
+        }
+        console.log("\n🏁 Stream complete");
+      } else {
+        console.log("❌ No textStream available");
       }
 
       // Access the promised properties directly from the result object

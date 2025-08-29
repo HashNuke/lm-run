@@ -5,7 +5,7 @@ import { getAnsiColor, theme } from '../theme';
 import { terminal as term } from 'terminal-kit';
 import { applyColor } from '../theme';
 import React from 'react';
-import { render, Static, type Instance } from 'ink';
+import { render, type Instance } from 'ink';
 import { Message } from './user-io/components/Message.js';
 import { MessageStore } from './user-io/message-store.js';
 import { StaticMessage } from './user-io/components/StaticMessage.js';

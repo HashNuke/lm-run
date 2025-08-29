@@ -7,10 +7,8 @@ import { setup } from "../setup";
 import { executeTurn } from "./turn";
 import { checkNextSpeaker } from '../next-speaker'
 import type { SessionConfig, SessionContext } from "../types";
-import { toolRegistry } from "../tools/index.js";
 import { handleSlashCommand } from "../slash-commands";
 import { createInitMessages } from './utils';
-import { describeModelsConfig } from '../model-utils';
 
 
 async function startStream(config: SessionConfig): Promise<void> {

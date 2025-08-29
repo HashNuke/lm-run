@@ -2,7 +2,6 @@ import React from 'react';
 import { Box, Text } from 'ink';
 import { Spinner } from '../Spinner.js';
 import type { ToolCallPart, ToolResultPart } from 'ai';
-import type { SessionContext } from '../../../../types.js';
 
 interface TodoWriteProps {
   toolCall: ToolCallPart;

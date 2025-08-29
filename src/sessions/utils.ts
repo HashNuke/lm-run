@@ -5,8 +5,8 @@ import { join } from 'path';
 
 export async function callHandlers(
   context: any,
-  handlers: IoHandler[], 
-  method: string, 
+  handlers: IoHandler[],
+  method: string,
   ...args: any[]
 ): Promise<any[]> {
   return Promise.all(
@@ -25,7 +25,13 @@ export function createInitMessages(config: SessionConfig): ModelMessage[] {
       role: "system",
       content:
         config.systemPrompt ||
-        "You are a helpful AI assistant that can use tools to help with various tasks. Be concise and helpful.",
+        `You are a helpful AI assistant that can use tools to help with various tasks. Be concise and helpful.
+        You have access to various tools to perform actions.
+
+        When you see fit, or when requested by the user,
+        you can kickoff tasks using the Task tool to perform actions in a separate thread,
+        and return the output to the main thread.
+        `
     },
     {
       role: "system",

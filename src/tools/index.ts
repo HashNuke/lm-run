@@ -13,6 +13,7 @@ import { Ls } from './ls';
 import { Edit } from './edit';
 import { WebFetch } from './webfetch';
 import { TodoWrite } from './todowrite';
+import { Task } from './task';
 
 // Import the registry at module level
 import { ToolRegistry } from './registry';
@@ -24,9 +25,6 @@ export const toolRegistry = new ToolRegistry();
  * Initialize and register all tool factories
  */
 export function initializeToolFactories(): void {
-  // Clear any existing tools
-  toolRegistry.clearPermissions();
-
   // Register all tool factories (they will be instantiated with session context later)
   toolRegistry.registerFactory('Read', Read);
   toolRegistry.registerFactory('Write', Write);
@@ -39,6 +37,7 @@ export function initializeToolFactories(): void {
   toolRegistry.registerFactory('Edit', Edit);
   toolRegistry.registerFactory('WebFetch', WebFetch);
   toolRegistry.registerFactory('TodoWrite', TodoWrite);
+  toolRegistry.registerFactory('Task', Task);
 }
 
 /**

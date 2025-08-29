@@ -1,4 +1,4 @@
-import type { ModelConfig, ModelsConfig, ModelMode } from "./types";
+import type { ModelsConfig } from "./types";
 
 // Helper function to format model string for registry
 export function formatModelString(provider: string, model: string): `${string}:${string}` {

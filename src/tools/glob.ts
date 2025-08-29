@@ -16,6 +16,10 @@ const inputSchema = z.object({
       DO NOT enter "undefined" or "null". Simply omit it for the default behavior.
       Must be a valid directory path if provided.`,
     ),
+  description: z
+    .string()
+    .optional()
+    .describe("Description of the goal for this tool call in a few words"),
 });
 
 const outputSchema = z.string().describe("List of files matching the pattern");
@@ -25,10 +29,14 @@ type InputType = z.infer<typeof inputSchema>;
 
 export const Glob = (context: SessionContext) =>
   tool({
-    description: "Search files by file name patterns. If you want to just list files or directories in a specific directory without a pattern, use the LS tool instead",
+    description:
+      "Search files by file name patterns. If you want to just list files or directories in a specific directory without a pattern, use the LS tool instead",
     inputSchema: inputSchema,
     outputSchema: outputSchema,
-    execute: async ({ pattern, path = "." }: InputType): Promise<OutputType> => {
+    execute: async ({
+      pattern,
+      path = ".",
+    }: InputType): Promise<OutputType> => {
       try {
         let cmd = "rg --files";
 
@@ -50,7 +58,7 @@ export const Glob = (context: SessionContext) =>
           return `No files found matching pattern ${pattern}`;
         }
 
-        return files.join("\n")
+        return files.join("\n");
       } catch (error) {
         return `No files found matching pattern ${pattern} (tool error)`;
       }

@@ -1,6 +1,5 @@
 import React from 'react';
 import type { ToolCallPart, ToolResultPart } from 'ai';
-import type { SessionContext } from '../../../types.js';
 import { TodoWrite, Bash, SimpleToolOutput } from './toolcalls/index.js';
 
 interface ToolCallProps {

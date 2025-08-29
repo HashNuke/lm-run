@@ -11,6 +11,7 @@ const inputSchema = z.object({
       "The absolute path to the file to write (MUST be absolute path; not relative path)",
     ),
   content: z.string().describe("The content to write to the file"),
+  description: z.string().optional().describe("Describe the purpose of this tool call."),
 });
 
 type OutputType = z.infer<typeof outputSchema>;

@@ -13,7 +13,8 @@
     "chat:groq": "bun run chat --profile groq-gpt",
     "run:groq": "bun run run --profile groq-gpt",
     "chat:chutes": "bun run chat --profile chutes-qwen",
-    "run:chutes": "bun run run --profile chutes-qwen"
+    "run:chutes": "bun run run --profile chutes-qwen",
+    "test": "bun test"
   },
   "devDependencies": {
     "@ai-sdk/anthropic": "^2.0.6",

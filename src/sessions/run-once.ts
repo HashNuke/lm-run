@@ -5,7 +5,7 @@ import { TranscriptHandler } from "../io/transcript-handler";
 import { logger, logSessionMessage } from "../logger";
 import { setup } from "../setup";
 import { runAiTurns } from "./ai-turns";
-import type { SessionConfig, SessionContext, IoHandler } from "../types";
+import type { SessionConfig, IoHandler } from "../types";
 import { createInitMessages, callHandlers } from './utils';
 
 async function runOnce(config: SessionConfig): Promise<void> {

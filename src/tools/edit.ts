@@ -21,6 +21,10 @@ const inputSchema = z.object({
     .optional()
     .default(false)
     .describe("Replace all occurences of old_string (default false)"),
+  description: z
+    .string()
+    .optional()
+    .describe("Description of the goal for this tool call in a few words"),
 });
 
 type OutputType = z.infer<typeof outputSchema>;

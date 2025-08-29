@@ -1,5 +1,5 @@
 import type { IoHandler, SessionType } from "./types";
-import { UserIoHandler } from "./io/user-io";
+import { ReactIoHandler } from "./io/react-io.js";
 import { StreamIoHandler } from "./io/stream-io";
 import { StdOutHandler } from "./io/stdout";
 import { LogHandler } from "./io/log-handler";
@@ -13,7 +13,7 @@ export class SessionFactory {
    * Create appropriate handlers based on session type
    *
    * Session types:
-   * - 'chat': Interactive mode with UserInputHandler + UserOutputHandler + LogHandler
+   * - 'chat': Interactive mode with ReactIoHandler + LogHandler
    * - 'run': Non-interactive with NullInputHandler + StdOutHandler + LogHandler
    * - 'stream': Streaming JSON with StreamInputHandler + StreamOutputHandler + LogHandler
    */
@@ -23,7 +23,7 @@ export class SessionFactory {
     switch (sessionType) {
       case 'chat':
         return {
-          ioHandlers: [new UserIoHandler(), logHandler],
+          ioHandlers: [new ReactIoHandler(), logHandler],
         };
 
       case 'run':

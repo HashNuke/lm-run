@@ -18,7 +18,7 @@ export const Spinner: React.FC<SpinnerProps> = ({ type = 'dots' }) => {
   
   if (type === 'tool') {
     const frames = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧'];
-    return <Text>{frames[frame]}</Text>;
+    return <Text color="cyan">{frames[frame]}</Text>;
   }
   
   // Dots spinner with colors

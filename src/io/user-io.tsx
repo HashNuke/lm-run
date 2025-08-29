@@ -1,11 +1,9 @@
 import type { IoHandler, SessionContext } from "../types";
-import type { ModelMessage, TextStreamPart, ToolCallPart, ToolSet, ToolResultPart, StreamTextResult } from "ai";
+import type { TextStreamPart, ToolCallPart, ToolSet, ToolResultPart, StreamTextResult } from "ai";
 import * as readline from "readline/promises";
 import { getAnsiColor, theme } from '../theme';
 import { terminal as term } from 'terminal-kit';
 import { applyColor } from '../theme';
-import { formatToolInitial, formatToolResult } from './user-output/index.js';
-import { renderSpinnerFrame } from '../spinner';
 import React from 'react';
 import { render, type Instance } from 'ink';
 import { Message } from './user-io/components/Message.js';
@@ -23,20 +21,11 @@ export class UserIoHandler implements IoHandler {
   private originalRawMode: boolean = false;
   private abortController: AbortController | null = null;
 
-  private currentStreamingLine: number | null = null;
-  private spinnerInterval: NodeJS.Timeout | null = null;
-  private spinnerStartTime: number = 0;
-
   // Tool call state management
-  private activeToolCalls: ToolCallPart[] = [];
-  private toolCallResults: Map<string, ToolResultPart> = new Map();
-  private toolCallsStarted: boolean = false;
-
   // Session context for formatter functions
   private sessionContext: SessionContext | null = null;
 
   // Streaming state (minimal addition to existing functionality)
-  private isStreamingText: boolean = false;
   private streamingToolCalls: Map<string, ToolCallPart> = new Map();
 
   // React rendering
@@ -191,19 +180,6 @@ export class UserIoHandler implements IoHandler {
     this.handleOutput("Goodbye!");
   }
 
-  stopSpinner(): void {
-    if (this.spinnerInterval) {
-      clearInterval(this.spinnerInterval);
-      this.spinnerInterval = null;
-    }
-    // Hide spinner in message store if using React
-    if (this.messageStore) {
-      this.messageStore.hideSpinner();
-    }
-    // Reset terminal color to prevent color bleed into subsequent output
-    term.defaultColor();
-  }
-
   pauseInput(): void {
     if (!this.isPaused) {
       this.isPaused = true;
@@ -241,7 +217,6 @@ export class UserIoHandler implements IoHandler {
 
   private onEscapePressed(): void {
     // Handle our own UI state
-    this.stopSpinner();
     this.handleInterruption();
 
     // Signal abort to the turn execution
@@ -289,68 +264,11 @@ export class UserIoHandler implements IoHandler {
     this.disableEscapeDetection();
     this.rl.close();
 
-    // Stop spinner if still running
-    this.stopSpinner();
-
     // Reset terminal state to prevent issues in next session
     this.resetTerminalState();
   }
 
-  private startSpinner(): void {
-    // React handles spinner animation now
-    // This method is kept for compatibility but does nothing when using React
-    if (this.messageStore) {
-      return;
-    }
-
-    // Fallback for non-React cases
-    this.spinnerStartTime = Date.now();
-    const interval = 120;
-
-    const render = () => {
-      // Calculate cursor position: move to start of line and forward to spinner position
-      // The spinner is at the beginning of the line before "Assistant:"
-      term.column(1); // Move to start of line
-
-      // Render spinner frame using terminal-kit (inline implementation)
-      const elapsed = Date.now() - this.spinnerStartTime;
-      const frame = Math.floor(elapsed / interval) % 8;
-
-      if (frame === 0 || frame === 6 || frame === 7) {
-        term("∙∙∙");
-      } else if (frame === 1 || frame === 5) {
-        applyColor.spinnerColor1("●");
-        term("∙∙");
-      } else if (frame === 2 || frame === 4) {
-        term("∙");
-        applyColor.spinnerColor2("●");
-        term("∙");
-      } else if (frame === 3) {
-        term("∙∙");
-        applyColor.spinnerColor3("●");
-      }
-
-      // Move cursor forward past spinner and space to Assistant label position
-      term(' ');
-      applyColor.assistantLabel('Assistant:');
-      term(' ');
-    };
-    this.spinnerInterval = setInterval(render, interval);
-  }
-
-  handleOutput(message: any | ModelMessage[]): void {
-    // Handle array of ModelMessages
-    if (Array.isArray(message)) {
-      this.displayMessageArray(message);
-      return;
-    }
-
-    // Handle single ModelMessage
-    if (this.isModelMessage(message)) {
-      this.displaySingleMessage(message);
-      return;
-    }
-
+  handleOutput(message: any): void {
     // Existing string/object handling (unchanged)
     if (typeof message === 'string') {
       console.log(`${message}`);
@@ -361,199 +279,6 @@ export class UserIoHandler implements IoHandler {
     } else {
       // Fallback for other message types
       console.log(`${JSON.stringify(message, null, 2)}`);
-    }
-  }
-
-  private isModelMessage(message: any): boolean {
-    return message && typeof message === 'object' && 'role' in message;
-  }
-
-  private displayMessageArray(messages: ModelMessage[]): void {
-    for (const message of messages) {
-      this.displaySingleMessage(message);
-    }
-  }
-
-  private displaySingleMessage(message: ModelMessage): void {
-    if (message.role === 'assistant') {
-      this.displayAssistantMessage(message);
-    } else if (message.role === 'tool') {
-      this.displayToolMessage(message);
-    } else {
-      // Fallback for other message types
-      console.log(`[${message.role}] ${JSON.stringify(message, null, 2)}`);
-    }
-  }
-
-  private displayAssistantMessage(message: ModelMessage): void {
-    // If we have a message store (streaming), add content to it
-    if (this.messageStore) {
-      // Stop spinner
-      this.messageStore.hideSpinner();
-
-      if (typeof message.content === 'string') {
-        if (message.content.trim()) {
-          // Add as a text part
-          const textId = 'text-' + Date.now();
-          this.messageStore.addTextPart(textId);
-          this.messageStore.updateTextPart(textId, message.content);
-          this.messageStore.completeTextPart(textId);
-        }
-      } else if (Array.isArray(message.content)) {
-        const textParts = message.content.filter(part => part.type === 'text');
-        const toolCalls = message.content.filter(part => part.type === 'tool-call');
-
-        // Add text parts
-        textParts.forEach((textPart, index) => {
-          if (textPart.text && textPart.text.trim()) {
-            const textId = 'text-' + Date.now() + '-' + index;
-            this.messageStore!.addTextPart(textId);
-            this.messageStore!.updateTextPart(textId, textPart.text);
-            this.messageStore!.completeTextPart(textId);
-          }
-        });
-
-        // Add tool calls
-        toolCalls.forEach(toolCall => {
-          this.messageStore!.addToolCall(toolCall as ToolCallPart);
-        });
-      }
-
-      return;
-    }
-
-    // Fallback for non-streaming cases
-    // Stop spinner if it's still running (fallback case when no streaming)
-    this.stopSpinner();
-
-    // Skip assistant header since it's shown at turn start
-    // Display assistant text content
-    if (typeof message.content === 'string') {
-      if (message.content.trim()) {
-        console.log(message.content);
-      }
-      console.log('');
-    } else if (Array.isArray(message.content)) {
-      const textParts = message.content.filter(part => part.type === 'text');
-      const toolCalls = message.content.filter(part => part.type === 'tool-call');
-
-      // Display text content
-      let hasText = false;
-      for (const textPart of textParts) {
-        if (textPart.text && textPart.text.trim()) {
-          console.log(textPart.text);
-          hasText = true;
-        }
-      }
-
-      // Display tool calls with new formatting
-      if (toolCalls.length > 0) {
-        if (hasText) {
-          console.log('');
-        }
-        this.displayToolCalls(toolCalls as ToolCallPart[]);
-      }
-
-      console.log('');
-    } else {
-      // Handle empty or other content types
-      console.log('');
-    }
-  }
-
-  private displayToolMessage(message: any): void {
-    if (Array.isArray(message.content)) {
-      const results = message.content as ToolResultPart[];
-      if (results.length > 0) {
-        // Update tool call results and re-render
-        results.forEach(result => {
-          this.updateToolCallResult(result);
-        });
-      }
-    }
-  }
-
-
-  // Show initial tool calls with spinners
-  public displayToolCalls(toolCalls: ToolCallPart[]): void {
-    // If we have a message store (streaming), use it
-    if (this.messageStore) {
-      toolCalls.forEach(toolCall => {
-        this.messageStore!.addToolCall(toolCall);
-      });
-      return;
-    }
-
-    // Fallback for non-streaming cases
-    if (this.streamingToolCalls.size > 0) {
-      return; // Streaming system is already handling tool display
-    }
-
-    this.activeToolCalls = toolCalls;
-    this.toolCallResults.clear();
-    this.toolCallsStarted = true;
-
-    // Render all tool calls with spinners
-    this.renderToolCallsBlock();
-  }
-
-  // Update when tool result comes in
-  private updateToolCallResult(toolResult: ToolResultPart): void {
-    // If we have a message store (streaming), use it
-    if (this.messageStore) {
-      this.messageStore.updateToolResult(toolResult.toolCallId, toolResult);
-      return;
-    }
-
-    // If this tool is being handled by streaming, delegate to streaming handler
-    if (this.streamingToolCalls.has(toolResult.toolCallId)) {
-      this.handleToolResultStream(toolResult);
-      return;
-    }
-
-    this.toolCallResults.set(toolResult.toolCallId, toolResult);
-
-    // Re-render entire block
-    if (this.toolCallsStarted) {
-      // Move cursor up to start of tool calls block
-      const linesToMoveUp = this.activeToolCalls.length + 1; // +1 for the newline after the block
-      term.up(linesToMoveUp);
-      // Clear everything from cursor down
-      term.eraseDisplayBelow();
-      // Re-render with updated results
-      this.renderToolCallsBlock();
-
-      // Check if all tools are complete
-      if (this.toolCallResults.size === this.activeToolCalls.length) {
-        this.toolCallsStarted = false;
-        console.log(''); // Add extra line after all tools complete
-      }
-    }
-  }
-
-  private renderToolCallsBlock(): void {
-    // For each tool call, show spinner or result
-    for (let i = 0; i < this.activeToolCalls.length; i++) {
-      const toolCall = this.activeToolCalls[i];
-      const result = this.toolCallResults.get(toolCall.toolCallId);
-
-      if (i > 0) {
-        // Move to next line for subsequent tools
-        term('\n');
-      }
-
-      if (result) {
-        // Show completed tool with multi-line result
-        term(formatToolResult(this.sessionContext!, toolCall, result));
-      } else {
-        // Show spinner with input preview
-        term(formatToolInitial(this.sessionContext!, toolCall));
-      }
-    }
-
-    // Add final newline after all tools
-    if (this.activeToolCalls.length > 0) {
-      term('\n');
     }
   }
 
@@ -570,7 +295,7 @@ export class UserIoHandler implements IoHandler {
    * Handle streaming parts for real-time display
    * Works with existing UserIoHandler rendering
    */
-  handleStreamPart(part: TextStreamPart<ToolSet>): void {
+  private handleStreamPart(part: TextStreamPart<ToolSet>): void {
     switch (part.type) {
       case 'reasoning-start':
         this.handleReasoningStart(part);
@@ -652,11 +377,11 @@ export class UserIoHandler implements IoHandler {
 
   private handleToolResultStream(part: TextStreamPart<ToolSet>): void {
     if (!this.messageStore) return;
-    this.messageStore.updateToolResult(part.toolCallId, part as ToolResultPart);
+    const toolCallId = (part as any).toolCallId
+    this.messageStore.updateToolResult(toolCallId, part as ToolResultPart);
   }
 
   private resetStreamingState(): void {
-    this.isStreamingText = false;
     this.streamingToolCalls.clear();
     if (this.messageStore) {
       this.messageStore.reset();
@@ -672,6 +397,4 @@ export class UserIoHandler implements IoHandler {
     // This ensures we don't have stale cursor positions from previous sessions
     term.column(1);
   }
-
-  // Removed renderUnifiedBlock as React handles rendering now
 }

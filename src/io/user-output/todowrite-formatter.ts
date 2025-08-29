@@ -43,11 +43,11 @@ export const formatTodoWriteResult: ResultFormatterFunction = (context, toolCall
   let result_text = `🔧 TodoWrite: ${todos.length} tasks\n`;
 
   for (const todo of todos) {
-    let statusSymbol = '☐';
+    let statusSymbol = '[ ]';
     if (todo.status === 'in_progress') {
-      statusSymbol = '⌛';
+      statusSymbol = '[○]';
     } else if (todo.status === 'completed') {
-      statusSymbol = '☑';
+      statusSymbol = '[✓]';
     }
 
     result_text += `    ${statusSymbol} ${todo.content}\n`;

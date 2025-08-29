@@ -8,13 +8,11 @@ export const formatBashInitial: InitialFormatterFunction = (context, toolCall: T
   // but when using the fullStream, we get input.
   const toolInput = toolCall.input ||(toolCall as any).args
   const toolColor = getAnsiColor(theme.toolName);
-  const bold = '\x1b[1m';
-  const reset = '\x1b[0m';
 
   if (toolInput.description) {
-    return `⠋ ${bold}${toolColor}Bash: ${toolInput.description}${reset}`;
+    return `⠋ ${toolColor}Bash: ${toolInput.description}`;
   }
-  return `⠋ ${bold}${toolColor}Bash: ${toolInput.command}${reset}`;
+  return `⠋ ${toolColor}Bash: ${toolInput.command}`;
 };
 
 export const formatBashResult: ResultFormatterFunction = (context, toolCall, result) => {

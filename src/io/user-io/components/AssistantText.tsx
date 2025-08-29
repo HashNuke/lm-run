@@ -8,21 +8,21 @@ interface AssistantTextProps {
   showLabel?: boolean;
 }
 
-export const AssistantText: React.FC<AssistantTextProps> = ({ 
-  text, 
+export const AssistantText: React.FC<AssistantTextProps> = ({
+  text,
   isStreaming,
-  showLabel = true 
+  showLabel = true
 }) => {
   if (!text && !isStreaming) return null;
-  
+
   return (
-    <Box>
+    <Box flexDirection='column' flexShrink={0}>
       {showLabel && (
-        <>
+        <Box flexDirection='row' flexShrink={0}>
           <Text>🤖 </Text>
-          <Text bold color="#f59e0b">Assistant:</Text>
+          <Text bold color="#f59e0b"> Assistant:</Text>
           <Text> </Text>
-        </>
+        </Box>
       )}
       <Text>{text}</Text>
       {isStreaming && !text && <Spinner type="dots" />}

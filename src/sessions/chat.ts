@@ -81,9 +81,7 @@ async function runConversationLoop(
     // Add user message to conversation
     const userMessage: ModelMessage = { role: "user", content: userInput };
     messages.push(userMessage);
-
-    // Log the user message
-    logSessionMessage(context.id, userMessage);
+    callHandlers(context, handlers, 'handleUserMessage', userMessage)
 
     // Get AI response (may take multiple turns)
     await callHandlers(context, handlers, 'pauseInput');

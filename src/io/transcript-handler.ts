@@ -1,5 +1,5 @@
-import type { StreamTextResult, ToolSet } from "ai";
-import { logger, logSessionMessage } from "../logger";
+import type { StreamTextResult, ToolSet, ModelMessage } from "ai";
+import { logger, logToTranscript } from "../logger";
 import type { IoHandler } from "../types";
 
 /**
@@ -13,25 +13,16 @@ export class TranscriptHandler implements IoHandler {
     this.sessionId = sessionId;
   }
 
+  async handleUserMessage(message: ModelMessage) {
+    logToTranscript(this.sessionId, [message]);
+  }
+
   /**
    * Process a complete turn result for logging
    */
   async handleStreamResult(turnResult: StreamTextResult<ToolSet, never>): Promise<void> {
-    const steps = await Promise.resolve(turnResult.steps)
+    const response = await Promise.resolve(turnResult.response)
 
-    for (const step of steps) {
-      const { response, usage } = step;
-
-      for (const message of response.messages) {
-        logSessionMessage(this.sessionId, message, 'transcript');
-      }
-    }
-
-    // TODO add
-    // logUsageStats(totalUsage)
-
-    // Order for logging
-    // * response messages (which will include tool results)
-    // * log tool results
+    logToTranscript(this.sessionId, response.messages);
   }
 }

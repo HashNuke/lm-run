@@ -1,4 +1,4 @@
-import type { StreamTextResult, ToolSet } from "ai";
+import type { StreamTextResult, ToolSet, ModelMessage } from "ai";
 import { logger, logSessionMessage } from "../logger";
 import type { IoHandler } from "../types";
 
@@ -11,6 +11,10 @@ export class LogHandler implements IoHandler {
 
   constructor(sessionId: string) {
     this.sessionId = sessionId;
+  }
+
+  async handleUserMessage(message: ModelMessage) {
+    logSessionMessage(this.sessionId, message);
   }
 
   /**
@@ -29,9 +33,5 @@ export class LogHandler implements IoHandler {
 
     // TODO add
     // logUsageStats(totalUsage)
-
-    // Order for logging
-    // * response messages (which will include tool results)
-    // * log tool results
   }
 }

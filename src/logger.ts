@@ -121,11 +121,27 @@ export function transcriptPath(sessionId: string): string {
   return path.join(TRANSCRIPT_DIR, `${sessionId}.jsonl`);
 }
 
+export function logToTranscript(sessionId: string, messages: ModelMessage[]) {
+  const file = transcriptPath(sessionId);
+
+  let logEntries: string[] = []
+  for (const message of messages) {
+    const logEntry = JSON.stringify(message);
+    logEntries.push(logEntry);
+  }
+
+  try {
+    const logString = logEntries.join("\n")
+    fs.appendFileSync(file, logString, 'utf8');
+  } catch (error) {
+    console.error(`Failed to write transcript log: ${error}`);
+  }
+}
+
 // Session-specific logging function with custom format
 export function logSessionMessage(
   sessionId: string,
   message: ModelMessage,
-  destination: 'log' | 'transcript' = 'log',
   options: {
     parentUuid?: string;
     requestId?: string;

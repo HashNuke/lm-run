@@ -8,6 +8,7 @@ import { runAiTurns } from "./ai-turns";
 import type { SessionConfig, SessionContext, IoHandler } from "../types";
 import { handleSlashCommand } from "../slash-commands";
 import { createInitMessages, callHandlers } from './utils';
+import { loadSessionMessages } from './session-loader';
 
 async function startChat(config: SessionConfig): Promise<void> {
   // Set up model and tools - this returns the full SessionContext
@@ -24,10 +25,42 @@ async function startChat(config: SessionConfig): Promise<void> {
     // Show introduction to user
     await callHandlers(context, handlers, 'intro', context);
 
-    // Initialize conversation with system messages
-    const messages = createInitMessages(context.config);
-
-    logger.info("Starting interactive chat", { mode: 'chat' });
+    // Initialize conversation messages
+    let messages: ModelMessage[];
+    
+    if (context.config.forkConfig) {
+      // Load messages from existing session
+      try {
+        const { messages: loadedMessages, totalMessages } = await loadSessionMessages(
+          context.config.forkConfig.sessionId,
+          context.config.forkConfig.messageCount
+        );
+        messages = loadedMessages;
+        
+        const messageCountInfo = context.config.forkConfig.messageCount 
+          ? `${context.config.forkConfig.messageCount} of ${totalMessages}`
+          : `all ${totalMessages}`;
+        
+        logger.info("Forked from existing session", { 
+          mode: 'chat',
+          sourceSessionId: context.config.forkConfig.sessionId,
+          messagesLoaded: messageCountInfo
+        });
+        
+        console.log(`Forked from session ${context.config.forkConfig.sessionId} (loaded ${messageCountInfo} messages)`);
+      } catch (error: any) {
+        logger.error("Failed to fork from session", { 
+          error: error.message,
+          sessionId: context.config.forkConfig.sessionId
+        });
+        console.error(`Error: ${error.message}`);
+        process.exit(1);
+      }
+    } else {
+      // Initialize conversation with system messages
+      messages = createInitMessages(context.config);
+      logger.info("Starting interactive chat", { mode: 'chat' });
+    }
 
     // Start the conversation loop
     await runConversationLoop(context, handlers, messages);

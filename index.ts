@@ -78,6 +78,10 @@ async function main() {
         type: "boolean",
         default: false,
       },
+      fork: {
+        type: "string",
+        description: "Fork from existing session (format: sessionid or sessionid/count)"
+      },
     },
     strict: false,
     allowPositionals: true,
@@ -92,6 +96,7 @@ async function main() {
   const systemPrompt = values["system-prompt"] as string | undefined;
   const mcpConfig = values["mcp-config"] as string | undefined;
   const promptFlag = values.p as string | undefined;
+  const forkFlag = values.fork as string | undefined;
 
   // Extract mode options
   const chatMode = values.chat as boolean;
@@ -174,6 +179,26 @@ async function main() {
     }
   }
 
+  // Parse fork configuration if provided
+  let forkConfig: { sessionId: string; messageCount?: number } | undefined;
+  if (forkFlag) {
+    const parts = forkFlag.split('/');
+    const sessionId = parts[0];
+    const messageCount = parts[1] ? parseInt(parts[1], 10) : undefined;
+    
+    if (!sessionId) {
+      console.error("Error: Invalid fork format. Use --fork sessionid or --fork sessionid/count");
+      process.exit(1);
+    }
+    
+    if (parts[1] && (isNaN(messageCount!) || messageCount! <= 0)) {
+      console.error("Error: Invalid message count in fork option. Must be a positive number");
+      process.exit(1);
+    }
+    
+    forkConfig = { sessionId, messageCount };
+  }
+
   // Create session configuration
   const createSessionConfig = (sessionType: 'run' | 'stream' | 'chat', initialPrompt?: string): SessionConfig => ({
     sessionType,
@@ -185,6 +210,7 @@ async function main() {
     systemPrompt,
     mcpConfig,
     initialPrompt,
+    forkConfig,
   });
 
   // Determine mode - check for conflicts and set default

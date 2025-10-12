@@ -99,4 +99,10 @@ export interface SessionConfig {
   // Prompts
   initialPrompt?: string; // The 'p' field from architecture.md
   systemPrompt?: string;
+
+  // Fork configuration
+  forkConfig?: {
+    sessionId: string;
+    messageCount?: number; // undefined means load all messages
+  };
 }
